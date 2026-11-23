@@ -10,6 +10,8 @@ export const GET = handler(async ({ repo, search }) =>
     date: search.get("date") || todayAden(),
     status: (search.get("status") as VisitStatus | null) || null,
     doctorId: search.get("doctorId") || null,
+    q: search.get("q"),
+    page: Number(search.get("page")) || 1,
   }),
 );
 

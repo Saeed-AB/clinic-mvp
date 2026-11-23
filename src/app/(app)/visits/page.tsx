@@ -1,17 +1,20 @@
 "use client";
 
-import { CalendarPlus, FilterX } from "lucide-react";
+import { CalendarPlus, FilterX, Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DateNav } from "@/components/shared/date-nav";
 import { Money, Num } from "@/components/shared/money";
+import { Pagination } from "@/components/shared/pagination";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, StatCard } from "@/components/shared/states";
 import { STATUS_LABEL } from "@/components/shared/badges";
 import { VisitsTable } from "@/components/shared/visits-table";
 import { formatDate, todayAden } from "@/lib/format/date";
+import { toLatinDigits } from "@/lib/format/money";
 import { visitsService } from "@/lib/services/visits";
 import type { VisitStatus } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
@@ -29,16 +32,35 @@ function VisitsView() {
   const date = params.get("date") || todayAden();
   const status = (params.get("status") || "") as VisitStatus | "";
   const doctorId = params.get("doctor") || "";
+  const q = params.get("q") ?? "";
+  const page = Math.max(1, Number(params.get("page")) || 1);
+  const [term, setTerm] = useState(q);
 
-  const setParam = (key: string, value: string) => {
+  useEffect(() => setTerm(q), [q]);
+
+  const setParam = (key: string, value: string, resetPage = true) => {
     const next = new URLSearchParams(params.toString());
     if (value) next.set(key, value);
     else next.delete(key);
+    if (resetPage && key !== "page") next.delete("page");
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
 
-  const { data, error, loading, reload } = useApi(() => visitsService.list({ date, status, doctorId }), [date, status, doctorId]);
-  const filtered = !!status || !!doctorId;
+  // بحث أثناء الكتابة بتأخير بسيط
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const v = toLatinDigits(term).trim();
+      if (v !== q) setParam("q", v);
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [term]);
+
+  const { data, error, loading, reload } = useApi(
+    () => visitsService.list({ date, status, doctorId, q, page }),
+    [date, status, doctorId, q, page],
+  );
+  const filtered = !!status || !!doctorId || !!q;
 
   return (
     <div className="space-y-5">
@@ -55,6 +77,17 @@ function VisitsView() {
       <div className="flex flex-wrap items-center gap-3">
         <DateNav value={date} onChange={(d) => setParam("date", d === todayAden() ? "" : d)} />
         <div className="flex flex-1 flex-wrap gap-2 sm:flex-none">
+          <div className="relative min-w-48 flex-1 sm:w-56 sm:flex-none">
+            <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              type="search"
+              aria-label="بحث بالاسم أو رقم الملف"
+              placeholder="بحث بالاسم أو رقم الملف"
+              className="ps-9"
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+            />
+          </div>
           <div className="w-full min-w-36 sm:w-40">
             <Select value={status || "all"} onValueChange={(v) => setParam("status", v === "all" ? "" : v)}>
               <SelectTrigger aria-label="فلتر الحالة">
@@ -100,13 +133,22 @@ function VisitsView() {
         ) : error ? (
           <ErrorState message={error} onRetry={reload} />
         ) : data && data.rows.length ? (
-          <VisitsTable rows={data.rows} currency={currency} />
+          <>
+            <VisitsTable rows={data.rows} currency={currency} />
+            <Pagination page={data.page} pageCount={data.pageCount} total={data.total} onChange={(p) => setParam("page", String(p), false)} />
+          </>
         ) : filtered ? (
           <EmptyState
             title="لا توجد زيارات تطابق الفلتر"
             icon={<FilterX className="size-6" />}
             action={
-              <Button variant="outline" onClick={() => router.replace(`${pathname}${date !== todayAden() ? `?date=${date}` : ""}`)}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setTerm("");
+                  router.replace(`${pathname}${date !== todayAden() ? `?date=${date}` : ""}`);
+                }}
+              >
                 مسح الفلاتر
               </Button>
             }

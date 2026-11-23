@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, Pencil, Plus, RotateCcw } from "lucide-react";
+import { KeyRound, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -190,7 +190,9 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
   const [form, setForm] = useState<Record<string, string | boolean>>(emptyForm);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState("");
   const isNew = editing === "new";
+  const visibleItems = q.trim() ? items.filter((it) => it.name.includes(q.trim())) : items;
 
   const open = (item: T | "new") => {
     setEditing(item);
@@ -237,6 +239,12 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
           </Button>
         }
       />
+      {items.length > 5 ? (
+        <div className="relative border-b border-border px-4 py-2.5">
+          <Search className="pointer-events-none absolute top-1/2 start-7 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input type="search" aria-label="بحث بالاسم" placeholder="بحث بالاسم" className="ps-9" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+      ) : null}
       <Table>
         <TableHeader>
           <TableRow>
@@ -252,7 +260,14 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {items.map((item) => (
+          {visibleItems.length === 0 ? (
+            <TableRow>
+              <Td colSpan={columns.length + 2} className="py-8 text-center text-sm text-muted-foreground">
+                لا توجد نتائج مطابقة
+              </Td>
+            </TableRow>
+          ) : null}
+          {visibleItems.map((item) => (
             <TableRow key={item.id} className={cn(!item.active && "text-muted-foreground")}>
               {columns.map((c) => (
                 <Td key={c.header} className={c.className}>

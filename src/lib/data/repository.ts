@@ -22,6 +22,9 @@ import type {
   VisitStatus,
 } from "../types";
 
+/** الحد الأقصى لعدد العناصر في صفحة واحدة لأي قائمة (مرضى/زيارات/مديونون) */
+export const PAGE_SIZE = 15;
+
 export class AppError extends Error {
   constructor(
     public code: "NOT_FOUND" | "FORBIDDEN" | "CONFLICT" | "VALIDATION" | "UNAUTHORIZED",
@@ -67,12 +70,17 @@ export interface VisitFilter {
   date: string;
   status?: VisitStatus | null;
   doctorId?: string | null;
+  q?: string | null;
+  page?: number | null;
 }
 
 export interface DebtorFilter {
   q?: string | null;
   sort?: "amount" | "oldest" | null;
   inactiveDays?: number | null;
+  page?: number | null;
+  /** تجاهل الصفحات وإرجاع كل النتائج (للتصدير فقط) */
+  all?: boolean | null;
 }
 
 export interface PatientFilter {
@@ -80,6 +88,7 @@ export interface PatientFilter {
   gender?: Gender | null;
   indicator?: BalanceIndicator | null;
   sort?: "name" | "fileNumber" | "balance" | null;
+  page?: number | null;
 }
 
 export interface Settings {
@@ -105,8 +114,8 @@ export interface Repository {
   getLookups(): Promise<Lookups>;
   getDashboard(actor: Actor, date: string): Promise<DashboardData>;
 
-  searchPatients(q: string): Promise<{ byFileNumber: PatientSummary | null; byPhone: PatientSummary[] }>;
-  listPatients(filter: PatientFilter): Promise<{ rows: PatientSummary[]; total: number }>;
+  searchPatients(q: string): Promise<{ byFileNumber: PatientSummary | null; byPhone: PatientSummary[]; byName: PatientSummary[] }>;
+  listPatients(filter: PatientFilter): Promise<{ rows: PatientSummary[]; total: number; page: number; pageCount: number }>;
   isFileNumberTaken(fileNumber: number, excludePatientId?: string): Promise<boolean>;
   createPatient(actor: Actor, input: PatientInput): Promise<PatientSummary>;
   updatePatient(actor: Actor, id: string, input: PatientInput): Promise<PatientSummary>;
@@ -115,7 +124,9 @@ export interface Repository {
   addOpeningBalance(actor: Actor, patientId: string, input: { amount: number; note?: string | null }): Promise<PatientSummary>;
   addSettlement(actor: Actor, patientId: string, input: PaymentInput): Promise<PatientSummary>;
 
-  listVisits(filter: VisitFilter): Promise<{ rows: VisitRow[]; summary: { count: number; open: number; collected: number } }>;
+  listVisits(
+    filter: VisitFilter,
+  ): Promise<{ rows: VisitRow[]; summary: { count: number; open: number; collected: number }; total: number; page: number; pageCount: number }>;
   createVisit(actor: Actor, input: VisitInput): Promise<VisitDetails>;
   getVisit(id: string): Promise<VisitDetails>;
   checkInVisit(actor: Actor, id: string): Promise<VisitDetails>;
@@ -128,7 +139,9 @@ export interface Repository {
   addVisitPayment(actor: Actor, visitId: string, input: PaymentInput): Promise<VisitDetails>;
   cancelPayment(actor: Actor, paymentId: string, reason: string): Promise<{ patientId: string; visitId: string | null }>;
 
-  listDebtors(filter: DebtorFilter): Promise<{ rows: DebtorRow[]; total: number; count: number }>;
+  listDebtors(
+    filter: DebtorFilter,
+  ): Promise<{ rows: DebtorRow[]; total: number; count: number; matchCount: number; page: number; pageCount: number }>;
   getDailyClosing(date: string): Promise<DailyClosing>;
 
   getSettings(): Promise<Settings>;

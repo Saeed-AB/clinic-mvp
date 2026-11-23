@@ -151,7 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {mobileOpen ? (
         <div className="no-print fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="القائمة">
           <div className="anim-overlay absolute inset-0 bg-slate-900/40" data-state="open" onClick={() => setMobileOpen(false)} />
-          <div className="absolute inset-y-0 right-0 flex w-72 max-w-[85%] flex-col gap-4 bg-surface p-4 shadow-2xl">
+          <div className="absolute inset-y-0 start-0 flex w-72 max-w-[85%] flex-col gap-4 bg-surface p-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <span className="font-semibold">{clinic?.name ?? "نظام العيادات"}</span>
               <Button variant="ghost" size="icon" onClick={() => setMobileOpen(false)} aria-label="إغلاق القائمة">

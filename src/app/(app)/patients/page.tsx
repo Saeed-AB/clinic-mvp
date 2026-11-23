@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableHeader, TableRow, Td, Th } from "@/components/ui/table";
 import { BalanceBadge } from "@/components/shared/badges";
 import { Money, Num } from "@/components/shared/money";
+import { Pagination } from "@/components/shared/pagination";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, StatCard } from "@/components/shared/states";
 import type { BalanceIndicator, Gender } from "@/lib/types";
 import { toLatinDigits } from "@/lib/format/money";
@@ -30,14 +31,16 @@ function PatientsView() {
   const gender = (params.get("gender") as Gender | null) ?? null;
   const indicator = (params.get("indicator") as BalanceIndicator | null) ?? null;
   const sort = (params.get("sort") as "name" | "fileNumber" | "balance" | null) ?? "name";
+  const page = Math.max(1, Number(params.get("page")) || 1);
   const [term, setTerm] = useState(q);
 
   useEffect(() => setTerm(q), [q]);
 
-  const setParam = (key: string, value: string) => {
+  const setParam = (key: string, value: string, resetPage = true) => {
     const next = new URLSearchParams(params.toString());
     if (value) next.set(key, value);
     else next.delete(key);
+    if (resetPage && key !== "page") next.delete("page");
     router.replace(`${pathname}${next.toString() ? `?${next}` : ""}`, { scroll: false });
   };
 
@@ -51,8 +54,8 @@ function PatientsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [term]);
 
-  const filter = { q, gender, indicator, sort };
-  const { data, error, loading, reload } = useApi(() => patientsService.list(filter), [q, gender, indicator, sort]);
+  const filter = { q, gender, indicator, sort, page };
+  const { data, error, loading, reload } = useApi(() => patientsService.list(filter), [q, gender, indicator, sort, page]);
 
   const filtered = !!q || !!gender || !!indicator;
 
@@ -74,7 +77,7 @@ function PatientsView() {
 
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-56 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input
             type="search"
             aria-label="بحث برقم الملف أو الاسم أو الجوال"
@@ -129,6 +132,7 @@ function PatientsView() {
         ) : error ? (
           <ErrorState message={error} onRetry={reload} />
         ) : data && data.rows.length ? (
+          <>
           <Table>
             <TableHeader>
               <TableRow>
@@ -164,6 +168,8 @@ function PatientsView() {
               ))}
             </TableBody>
           </Table>
+          <Pagination page={data.page} pageCount={data.pageCount} total={data.total} onChange={(p) => setParam("page", String(p), false)} />
+          </>
         ) : filtered ? (
           <EmptyState
             title="لا توجد نتائج"

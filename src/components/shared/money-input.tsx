@@ -25,7 +25,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<
           {...props}
         />
         {suffix ? (
-          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">{suffix}</span>
+          <span className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-xs text-muted-foreground">{suffix}</span>
         ) : null}
       </div>
     );

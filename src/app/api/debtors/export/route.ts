@@ -9,6 +9,7 @@ export const GET = handler(
       q: search.get("q"),
       sort: search.get("sort") === "oldest" ? "oldest" : "amount",
       inactiveDays: Number(search.get("inactiveDays")) || null,
+      all: true,
     }),
   { action: "debtors.export" },
 );

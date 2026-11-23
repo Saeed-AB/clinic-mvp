@@ -70,7 +70,7 @@ export function LoginForm() {
               <button
                 type="button"
                 onClick={() => setShow((s) => !s)}
-                className="absolute top-1/2 left-1.5 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:bg-muted"
+                className="absolute top-1/2 end-1.5 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:bg-muted"
                 aria-label={show ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
               >
                 {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}

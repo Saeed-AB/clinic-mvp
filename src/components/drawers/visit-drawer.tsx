@@ -107,7 +107,7 @@ export function VisitDrawer() {
     setSearching(true);
     try {
       const r = await patientsService.search(q);
-      const list = [...(r.byFileNumber ? [r.byFileNumber] : []), ...r.byPhone.filter((p) => p.id !== r.byFileNumber?.id)];
+      const list = [...(r.byFileNumber ? [r.byFileNumber] : []), ...r.byPhone.filter((p) => p.id !== r.byFileNumber?.id), ...r.byName];
       setResults(list);
       if (list.length === 1) pickPatient(list[0]);
     } catch (e) {
@@ -267,13 +267,12 @@ export function VisitDrawer() {
               <div className="space-y-2">
                 <div className="flex gap-2">
                   <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                    <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                     <Input
                       ref={searchRef}
                       type="search"
-                      inputMode="numeric"
-                      aria-label="البحث عن المريض برقم الملف أو الجوال"
-                      placeholder="رقم الملف أو الجوال"
+                      aria-label="البحث عن المريض بالاسم أو رقم الملف أو الجوال"
+                      placeholder="الاسم أو رقم الملف أو الجوال"
                       className="ps-9"
                       value={query}
                       aria-invalid={!!errors.patient}

@@ -3,8 +3,11 @@ import type { PaymentInput, VisitInput } from "../data/repository";
 import type { VisitDetails, VisitRow, VisitStatus } from "../types";
 
 export const visitsService = {
-  list: (params: { date: string; status?: VisitStatus | ""; doctorId?: string }) =>
-    get<{ rows: VisitRow[]; summary: { count: number; open: number; collected: number } }>("/visits", params),
+  list: (params: { date: string; status?: VisitStatus | ""; doctorId?: string; q?: string; page?: number }) =>
+    get<{ rows: VisitRow[]; summary: { count: number; open: number; collected: number }; total: number; page: number; pageCount: number }>(
+      "/visits",
+      params,
+    ),
   create: (input: VisitInput) => post<VisitDetails>("/visits", input),
   get: (id: string) => get<VisitDetails>(`/visits/${id}`),
   checkIn: (id: string) => post<VisitDetails>(`/visits/${id}/check-in`),

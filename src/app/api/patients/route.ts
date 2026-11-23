@@ -12,6 +12,7 @@ export const GET = handler(async ({ repo, search }) => {
     gender: gender === "male" || gender === "female" ? gender : null,
     indicator: indicator === "debt" || indicator === "settled" || indicator === "credit" ? indicator : null,
     sort: sort === "fileNumber" || sort === "balance" ? sort : "name",
+    page: Number(search.get("page")) || 1,
   });
 });
 

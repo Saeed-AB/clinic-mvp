@@ -31,6 +31,7 @@ import type {
 } from "../../types";
 import {
   AppError,
+  PAGE_SIZE,
   type Actor,
   type DebtorFilter,
   type PatientFilter,
@@ -294,14 +295,16 @@ export class MockRepository implements Repository {
 
   async searchPatients(q: string) {
     const term = q.trim();
-    if (!term) return { byFileNumber: null, byPhone: [] };
+    if (!term) return { byFileNumber: null, byPhone: [], byName: [] };
     const digits = term.replace(/[^\d]/g, "");
     // رقم الملف أقصر من الجوال؛ نجرب الاثنين
     const byFile = /^\d{1,7}$/.test(digits) ? this.db.patients.find((p) => p.fileNumber === Number(digits)) : undefined;
     const byPhone = digits.length >= 6 ? this.db.patients.filter((p) => p.phone && p.phone.replace(/[^\d]/g, "").endsWith(digits)) : [];
+    const byName = /[^\d]/.test(term) ? this.db.patients.filter((p) => p.name.includes(term) && p.id !== byFile?.id && !byPhone.some((bp) => bp.id === p.id)) : [];
     return {
       byFileNumber: byFile ? this.summary(byFile) : null,
       byPhone: byPhone.map((p) => this.summary(p)),
+      byName: byName.map((p) => this.summary(p)),
     };
   }
 
@@ -323,7 +326,11 @@ export class MockRepository implements Repository {
       return a.name.localeCompare(b.name, "ar");
     });
 
-    return { rows, total: rows.length };
+    const total = rows.length;
+    const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const page = Math.min(Math.max(1, filter.page ?? 1), pageCount);
+    const paged = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    return { rows: paged, total, page, pageCount };
   }
 
   async isFileNumberTaken(fileNumber: number, excludePatientId?: string) {
@@ -401,17 +408,33 @@ export class MockRepository implements Repository {
     const summarySource = list;
     if (filter.status) list = list.filter((v) => v.status === filter.status);
     if (filter.doctorId) list = list.filter((v) => v.doctorId === filter.doctorId);
-    const rows = list.map((v) => this.visitRow(v)).sort((a, b) => a.time.localeCompare(b.time));
+    let rows = list.map((v) => this.visitRow(v)).sort((a, b) => a.time.localeCompare(b.time));
+    const q = filter.q?.trim();
+    if (q) {
+      const digits = q.replace(/[^\d]/g, "");
+      const patientPhone = (id: string) => (this.db.patients.find((p) => p.id === id)?.phone ?? "").replace(/[^\d]/g, "");
+      rows = rows.filter(
+        (r) => String(r.fileNumber) === digits || (digits.length >= 3 && patientPhone(r.patientId).includes(digits)) || r.patientName.includes(q),
+      );
+    }
     const collected = this.db.payments
       .filter((p) => !p.cancelled && adenDate(p.createdAt) === filter.date)
       .reduce((s, p) => s + p.amount, 0);
+
+    const total = rows.length;
+    const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const page = Math.min(Math.max(1, filter.page ?? 1), pageCount);
+    const paged = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     return {
-      rows,
+      rows: paged,
       summary: {
         count: summarySource.filter((v) => v.status !== "cancelled").length,
         open: summarySource.filter((v) => v.status === "open").length,
         collected,
       },
+      total,
+      page,
+      pageCount,
     };
   }
 
@@ -647,7 +670,12 @@ export class MockRepository implements Repository {
     } else {
       list = list.slice().sort((a, b) => b.balance - a.balance);
     }
-    return { rows: list, total, count };
+    const matchCount = list.length;
+    if (filter.all) return { rows: list, total, count, matchCount, page: 1, pageCount: 1 };
+    const pageCount = Math.max(1, Math.ceil(matchCount / PAGE_SIZE));
+    const page = Math.min(Math.max(1, filter.page ?? 1), pageCount);
+    const paged = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    return { rows: paged, total, count, matchCount, page, pageCount };
   }
 
   // ———— الإقفال اليومي ————

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableHeader, TableRow, Td, Th } from "@/components/ui/table";
 import { Money, Num } from "@/components/shared/money";
+import { Pagination } from "@/components/shared/pagination";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, StatCard } from "@/components/shared/states";
 import { errorMessage } from "@/lib/api/client";
 import { exportSheet } from "@/lib/excel";
@@ -33,15 +34,17 @@ function DebtorsView() {
   const q = params.get("q") ?? "";
   const sort = (params.get("sort") === "oldest" ? "oldest" : "amount") as "amount" | "oldest";
   const inactiveDays = Number(params.get("inactive")) || 0;
+  const page = Math.max(1, Number(params.get("page")) || 1);
   const [term, setTerm] = useState(q);
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => setTerm(q), [q]);
 
-  const setParam = (key: string, value: string) => {
+  const setParam = (key: string, value: string, resetPage = true) => {
     const next = new URLSearchParams(params.toString());
     if (value) next.set(key, value);
     else next.delete(key);
+    if (resetPage && key !== "page") next.delete("page");
     router.replace(`${pathname}${next.toString() ? `?${next}` : ""}`, { scroll: false });
   };
 
@@ -55,8 +58,8 @@ function DebtorsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [term]);
 
-  const query: DebtorParams = { q, sort, inactiveDays: inactiveDays || "" };
-  const { data, error, loading, reload } = useApi(() => reportsService.debtors(query), [q, sort, inactiveDays]);
+  const query: DebtorParams = { q, sort, inactiveDays: inactiveDays || "", page };
+  const { data, error, loading, reload } = useApi(() => reportsService.debtors(query), [q, sort, inactiveDays, page]);
 
   async function exportExcel() {
     setExporting(true);
@@ -107,7 +110,7 @@ function DebtorsView() {
 
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-56 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input type="search" aria-label="بحث برقم الملف أو الجوال" placeholder="بحث برقم الملف أو الجوال" className="ps-9" value={term} onChange={(e) => setTerm(e.target.value)} />
         </div>
         <div className="w-44">
@@ -145,7 +148,9 @@ function DebtorsView() {
           <>
             {filtered ? (
               <p className="border-b border-border px-4 py-2.5 text-sm text-muted-foreground">
-                <Num value={data.rows.length} /> نتيجة بمجموع <Money value={data.rows.reduce((s, r) => s + r.balance, 0)} currency={currency} className="font-medium text-foreground" />
+                <Num value={data.matchCount} /> نتيجة بمجموع{" "}
+                <Money value={data.rows.reduce((s, r) => s + r.balance, 0)} currency={currency} className="font-medium text-foreground" />
+                {data.pageCount > 1 ? " في هذه الصفحة" : ""}
               </p>
             ) : null}
             <Table>
@@ -190,6 +195,7 @@ function DebtorsView() {
                 ))}
               </TableBody>
             </Table>
+            <Pagination page={data.page} pageCount={data.pageCount} total={data.matchCount} onChange={(p) => setParam("page", String(p), false)} />
           </>
         ) : filtered ? (
           <EmptyState

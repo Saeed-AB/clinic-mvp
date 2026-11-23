@@ -24,12 +24,14 @@ function SearchResults() {
   const currency = useLookups((s) => s.data?.clinic.currency);
   const { data, error, loading, reload } = useApi(() => patientsService.search(q), [q]);
 
-  // رقم ملف مطابق ولا يوجد تطابق بالجوال: يفتح ملف المريض مباشرة
+  // رقم ملف مطابق ولا يوجد تطابق آخر: يفتح ملف المريض مباشرة
   useEffect(() => {
-    if (data?.byFileNumber && data.byPhone.length === 0) router.replace(`/patients/${data.byFileNumber.id}`);
+    if (data?.byFileNumber && data.byPhone.length === 0 && data.byName.length === 0) router.replace(`/patients/${data.byFileNumber.id}`);
   }, [data, router]);
 
-  const list = data ? [...(data.byFileNumber ? [data.byFileNumber] : []), ...data.byPhone.filter((p) => p.id !== data.byFileNumber?.id)] : [];
+  const list = data
+    ? [...(data.byFileNumber ? [data.byFileNumber] : []), ...data.byPhone.filter((p) => p.id !== data.byFileNumber?.id), ...data.byName]
+    : [];
   const digits = q.replace(/[^\d]/g, "");
   const looksLikePhone = digits.length >= 7;
 
@@ -39,7 +41,7 @@ function SearchResults() {
       <PatientSearchBox defaultValue={q} key={q} />
       <Card>
         {!q ? (
-          <EmptyState title="اكتب رقم الملف أو الجوال للبحث" />
+          <EmptyState title="اكتب الاسم أو رقم الملف أو الجوال للبحث" />
         ) : loading ? (
           <LoadingRows rows={3} />
         ) : error ? (
@@ -48,8 +50,8 @@ function SearchResults() {
           <LoadingRows rows={1} />
         ) : list.length === 0 ? (
           <EmptyState
-            title="لا يوجد مريض بهذا الرقم"
-            description="تأكد من الرقم، أو أضف المريض كملف جديد."
+            title="لا يوجد مريض مطابق"
+            description="تأكد من الاسم أو الرقم، أو أضف المريض كملف جديد."
             action={
               <Button onClick={() => openDrawer("patient", looksLikePhone ? { phone: digits } : {})}>
                 <UserPlus /> مريض جديد
@@ -59,7 +61,7 @@ function SearchResults() {
         ) : (
           <>
             <p className="border-b border-border px-4 py-2.5 text-sm text-muted-foreground">
-              <Num value={list.length} /> {list.length === 1 ? "مريض" : list.length <= 10 ? "مرضى" : "مريضًا"} مرتبطون بهذا الرقم
+              <Num value={list.length} /> {list.length === 1 ? "مريض" : list.length <= 10 ? "مرضى" : "مريضًا"} مطابقون للبحث
             </p>
             <ul className="divide-y divide-border">
               {list.map((p) => (

@@ -1,11 +1,12 @@
 "use client";
 
-import { AlertTriangle, Printer } from "lucide-react";
+import { AlertTriangle, Printer, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableHeader, TableRow, Td, Th } from "@/components/ui/table";
 import { CancelledBadge } from "@/components/shared/badges";
 import { DateNav } from "@/components/shared/date-nav";
@@ -28,6 +29,13 @@ function ClosingView() {
   const today = todayAden();
   const date = isAdmin ? params.get("date") || today : today;
   const { data, error, loading, reload } = useApi(() => reportsService.dailyClosing(date), [date]);
+  const [txQuery, setTxQuery] = useState("");
+  const transactions = useMemo(() => {
+    const q = txQuery.trim();
+    if (!q) return data?.transactions ?? [];
+    const digits = q.replace(/[^\d]/g, "");
+    return (data?.transactions ?? []).filter((t) => (digits && String(t.fileNumber) === digits) || t.patientName.includes(q));
+  }, [data?.transactions, txQuery]);
 
   return (
     <div className="space-y-5">
@@ -125,6 +133,18 @@ function ClosingView() {
           <Card className="print-break-avoid">
             <CardHeader title="حركات اليوم" description="كل الدفعات والسدادات المسجلة" />
             {data.transactions.length ? (
+              <>
+              <div className="no-print relative border-b border-border px-4 py-2.5">
+                <Search className="pointer-events-none absolute top-1/2 start-7 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input
+                  type="search"
+                  aria-label="بحث بالاسم أو رقم الملف"
+                  placeholder="بحث بالاسم أو رقم الملف"
+                  className="ps-9"
+                  value={txQuery}
+                  onChange={(e) => setTxQuery(e.target.value)}
+                />
+              </div>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -137,7 +157,14 @@ function ClosingView() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.transactions.map((t) => (
+                  {transactions.length === 0 ? (
+                    <TableRow>
+                      <Td colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
+                        لا توجد نتائج مطابقة
+                      </Td>
+                    </TableRow>
+                  ) : null}
+                  {transactions.map((t) => (
                     <TableRow key={t.id} className={cn(t.cancelled && "text-muted-foreground")}>
                       <Td>
                         <Num value={t.time} />
@@ -163,6 +190,7 @@ function ClosingView() {
                   ))}
                 </TableBody>
               </Table>
+              </>
             ) : (
               <EmptyState title="لا توجد حركات مالية في هذا اليوم" className="py-8" />
             )}

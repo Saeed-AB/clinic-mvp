@@ -37,6 +37,7 @@ import type {
 } from "../../types";
 import {
   AppError,
+  PAGE_SIZE,
   type Actor,
   type DebtorFilter,
   type Lookups,
@@ -364,7 +365,7 @@ export class SupabaseRepository implements Repository {
 
   async searchPatients(q: string) {
     const term = q.trim();
-    if (!term) return { byFileNumber: null, byPhone: [] };
+    if (!term) return { byFileNumber: null, byPhone: [], byName: [] };
     const digits = term.replace(/[^\d]/g, "");
     let byFileNumber: PatientSummary | null = null;
     if (/^\d{1,7}$/.test(digits)) {
@@ -376,11 +377,17 @@ export class SupabaseRepository implements Repository {
       const { data } = await this.db.from("patients_overview").select("*").ilike("phone", `%${digits}`);
       byPhone = (data ?? []).map(mapPatientOverview);
     }
-    return { byFileNumber, byPhone };
+    let byName: PatientSummary[] = [];
+    if (/[^\d]/.test(term)) {
+      const { data } = await this.db.from("patients_overview").select("*").ilike("full_name", `%${term}%`).limit(15);
+      const excluded = new Set([byFileNumber?.id, ...byPhone.map((p) => p.id)]);
+      byName = (data ?? []).map(mapPatientOverview).filter((p) => !excluded.has(p.id));
+    }
+    return { byFileNumber, byPhone, byName };
   }
 
   async listPatients(filter: PatientFilter) {
-    let query = this.db.from("patients_overview").select("*");
+    let query = this.db.from("patients_overview").select("*", { count: "exact" });
     const q = filter.q?.trim();
     if (q) {
       const digits = q.replace(/[^\d]/g, "");
@@ -394,10 +401,13 @@ export class SupabaseRepository implements Repository {
     if (sort === "fileNumber") query = query.order("file_number", { ascending: true });
     else if (sort === "balance") query = query.order("balance", { ascending: false });
     else query = query.order("full_name", { ascending: true });
-    const { data, error } = await query;
+
+    const page = Math.max(1, filter.page ?? 1);
+    const { data, error, count } = await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
     if (error) throw toAppError(error);
     const rows = (data ?? []).map(mapPatientOverview);
-    return { rows, total: rows.length };
+    const total = count ?? rows.length;
+    return { rows, total, page, pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
   }
 
   async isFileNumberTaken(fileNumber: number, excludePatientId?: string) {
@@ -488,18 +498,32 @@ export class SupabaseRepository implements Repository {
     if (filter.doctorId) query = query.eq("doctor_id", filter.doctorId);
     const { data, error } = await query;
     if (error) throw toAppError(error);
-    const rows = (await this.toVisitRows(data ?? [])).sort((a, b) => a.time.localeCompare(b.time));
+    let rows = (await this.toVisitRows(data ?? [])).sort((a, b) => a.time.localeCompare(b.time));
+
+    const q = filter.q?.trim();
+    if (q) {
+      const digits = q.replace(/[^\d]/g, "");
+      rows = rows.filter((r) => String(r.fileNumber) === digits || r.patientName.includes(q));
+    }
 
     const { gte, lt } = adenDayRangeUtc(filter.date);
     const { data: pays } = await this.db.from("payments").select("amount").eq("is_cancelled", false).gte("created_at", gte).lt("created_at", lt);
     const collected = (pays ?? []).reduce((s, p) => s + p.amount, 0);
+
+    const total = rows.length;
+    const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const page = Math.min(Math.max(1, filter.page ?? 1), pageCount);
+    const paged = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     return {
-      rows,
+      rows: paged,
       summary: {
         count: data?.filter((v) => v.status !== "cancelled").length ?? 0,
         open: data?.filter((v) => v.status === "open").length ?? 0,
         collected,
       },
+      total,
+      page,
+      pageCount,
     };
   }
 
@@ -651,7 +675,12 @@ export class SupabaseRepository implements Repository {
       ? [...list].sort((a, b) => (a.lastPayment ?? "0000").localeCompare(b.lastPayment ?? "0000"))
       : [...list].sort((a, b) => b.balance - a.balance);
 
-    return { rows: list, total, count };
+    const matchCount = list.length;
+    if (filter.all) return { rows: list, total, count, matchCount, page: 1, pageCount: 1 };
+    const pageCount = Math.max(1, Math.ceil(matchCount / PAGE_SIZE));
+    const page = Math.min(Math.max(1, filter.page ?? 1), pageCount);
+    const paged = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    return { rows: paged, total, count, matchCount, page, pageCount };
   }
 
   // ———— الإقفال اليومي ————
