@@ -31,10 +31,6 @@
 ## الأوامر
 - npm run dev | build | typecheck | test
 
-## حسابات التجربة
-- admin / admin123 (مدير) — reception / reception123 (مسجل)
-- هذه الآن حسابات Supabase Auth حقيقية (بريد داخلي `username@clinic.internal`)، لا بيانات وهمية.
-
 ## متغيرات البيئة (DATA_SOURCE=supabase)
 - NEXT_PUBLIC_SUPABASE_URL، NEXT_PUBLIC_SUPABASE_ANON_KEY، SUPABASE_SERVICE_ROLE_KEY (سرّي)،
   DATA_SOURCE=supabase، NEXT_PUBLIC_DATA_SOURCE=supabase (نسخة علنية تتحكم فقط بإخفاء قسم
