@@ -2,9 +2,13 @@
 
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { ZodError, type ZodTypeAny, type z } from "zod";
 import { getRepository } from "../data";
 import { AppError, type Actor, type Repository } from "../data/repository";
+import { isSupabaseMode } from "../data/supabase/env";
+import { createSupabaseServerClient } from "../data/supabase/server-client";
+import type { Database } from "../data/supabase/database.types";
 import { can, type Action } from "../domain/permissions";
 import { SESSION_COOKIE, verifySession } from "./session-token";
 
@@ -45,13 +49,27 @@ async function mockLatency() {
   }
 }
 
-export async function currentActor(): Promise<Actor | null> {
+async function currentActorSupabase(client: SupabaseClient<Database>): Promise<Actor | null> {
+  const { data } = await client.auth.getUser();
+  const user = data.user;
+  if (!user) return null;
+  const { data: profile } = await client.from("profiles").select("*").eq("id", user.id).eq("is_active", true).maybeSingle();
+  if (!profile) return null;
+  return { id: profile.id, role: profile.role, name: profile.full_name };
+}
+
+async function currentActorMock(): Promise<Actor | null> {
   const store = await cookies();
   const session = await verifySession(store.get(SESSION_COOKIE)?.value);
   if (!session) return null;
   const user = await getRepository().getUser(session.uid);
   if (!user) return null;
   return { id: user.id, role: user.role, name: user.name };
+}
+
+export async function currentActor(client?: SupabaseClient<Database>): Promise<Actor | null> {
+  if (isSupabaseMode()) return currentActorSupabase(client ?? (await createSupabaseServerClient()));
+  return currentActorMock();
 }
 
 export async function parseBody<S extends ZodTypeAny>(req: NextRequest, schema: S): Promise<z.output<S>> {
@@ -83,11 +101,12 @@ export function handler<P = Record<string, string>>(
   return async (req: NextRequest, ctx: { params: Promise<P> }) => {
     try {
       await mockLatency();
-      const actor = await currentActor();
+      const client = isSupabaseMode() ? await createSupabaseServerClient() : undefined;
+      const actor = await currentActor(client);
       if (!actor) throw new AppError("UNAUTHORIZED", "انتهت الجلسة، سجّل الدخول مرة أخرى");
       if (options.action && !can(actor.role, options.action)) throw new AppError("FORBIDDEN", "هذه العملية للمدير فقط");
       const params = ((await ctx?.params) ?? {}) as P;
-      const result = await fn({ req, params, actor, repo: getRepository(), search: req.nextUrl.searchParams });
+      const result = await fn({ req, params, actor, repo: getRepository(client), search: req.nextUrl.searchParams });
       return result instanceof Response ? result : ok(result);
     } catch (e) {
       return fail(e);

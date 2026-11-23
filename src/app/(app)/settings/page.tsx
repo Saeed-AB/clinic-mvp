@@ -522,6 +522,8 @@ function UsersTab({ data }: { data: Settings }) {
 function DemoReset() {
   const bump = useDrawers((s) => s.bump);
   const [open, setOpen] = useState(false);
+  // يظهر فقط مع البيانات الوهمية؛ يختفي تلقائيًا بعد ربط Supabase (DATA_SOURCE=supabase)
+  if (process.env.NEXT_PUBLIC_DATA_SOURCE === "supabase") return null;
   return (
     <Card className="border-dashed p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
