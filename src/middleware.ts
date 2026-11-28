@@ -83,5 +83,7 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|icon.svg|robots.txt).*)"],
+  // /platform مستثناة: لوحة داخلية لصاحب المنصة فقط، محمية بـ PLATFORM_ADMIN_SECRET
+  // الخاص بها (لا بجلسة تسجيل الدخول العادية)، تُستخدم قبل وجود أي عيادة/مستخدم.
+  matcher: ["/((?!api|platform|_next/static|_next/image|favicon.ico|icon.svg|robots.txt).*)"],
 };
