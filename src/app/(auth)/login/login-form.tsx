@@ -84,21 +84,23 @@ export function LoginForm() {
         </form>
       </Card>
 
-      <div className="mt-4 rounded-xl border border-dashed border-border bg-surface/60 p-4 text-sm">
-        <p className="mb-2 flex items-center gap-1.5 font-medium">
-          <Info className="size-4 text-primary" /> حسابات التجربة
-        </p>
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => fill("admin", "admin123")} className="rounded-lg border border-border bg-surface p-2.5 text-start hover:border-primary">
-            <span className="block font-medium">المدير</span>
-            <span className="num text-xs text-muted-foreground">admin / admin123</span>
-          </button>
-          <button type="button" onClick={() => fill("reception", "reception123")} className="rounded-lg border border-border bg-surface p-2.5 text-start hover:border-primary">
-            <span className="block font-medium">المسجل</span>
-            <span className="num text-xs text-muted-foreground">reception / reception123</span>
-          </button>
+      {process.env.NEXT_PUBLIC_DATA_SOURCE !== "supabase" ? (
+        <div className="mt-4 rounded-xl border border-dashed border-border bg-surface/60 p-4 text-sm">
+          <p className="mb-2 flex items-center gap-1.5 font-medium">
+            <Info className="size-4 text-primary" /> حسابات التجربة
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => fill("admin", "admin123")} className="rounded-lg border border-border bg-surface p-2.5 text-start hover:border-primary">
+              <span className="block font-medium">المدير</span>
+              <span className="num text-xs text-muted-foreground">admin / admin123</span>
+            </button>
+            <button type="button" onClick={() => fill("reception", "reception123")} className="rounded-lg border border-border bg-surface p-2.5 text-start hover:border-primary">
+              <span className="block font-medium">المسجل</span>
+              <span className="num text-xs text-muted-foreground">reception / reception123</span>
+            </button>
+          </div>
         </div>
-      </div>
+      ) : null}
     </>
   );
 }

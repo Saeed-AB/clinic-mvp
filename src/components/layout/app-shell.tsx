@@ -130,9 +130,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Suspense>
         <DeniedNotice />
       </Suspense>
-      <div className="no-print bg-warning-soft px-4 py-1.5 text-center text-xs text-warning">
-        نسخة تجريبية — البيانات وهمية وقد ترجع لحالتها الأصلية في أي وقت
-      </div>
+      {process.env.NEXT_PUBLIC_DATA_SOURCE !== "supabase" ? (
+        <div className="no-print bg-warning-soft px-4 py-1.5 text-center text-xs text-warning">
+          نسخة تجريبية — البيانات وهمية وقد ترجع لحالتها الأصلية في أي وقت
+        </div>
+      ) : null}
 
       {/* شريط علوي للجوال والتابلت */}
       <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 backdrop-blur lg:hidden">
