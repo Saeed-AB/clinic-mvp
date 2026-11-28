@@ -1,5 +1,7 @@
-// عميل بمفتاح الخدمة (service role) — للخادم فقط، ولمسارين فقط حسب التصميم:
-// إنشاء مستخدم جديد وإعادة تعيين كلمة المرور (Admin API). لا يوضع أبدًا في متغير NEXT_PUBLIC_*.
+// عميل بمفتاح الخدمة (service role) — للخادم فقط، ولمسارات محددة حسب التصميم:
+// إنشاء مستخدم جديد، إعادة تعيين كلمة المرور (Admin API)، وتزويد عيادة جديدة
+// (src/app/api/platform/provision-clinic) لأنه يتجاوز حدود RLS لعيادة واحدة.
+// لا يوضع أبدًا في متغير NEXT_PUBLIC_*.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";

@@ -14,8 +14,17 @@
 - RLS مفعّل على كل جدول بلا استثناء؛ أي جدول جديد يحتاج سياسة select بالعيادة (private.clinic_id())
   قبل أي استخدام.
 - لا حذف نهائيًا من القاعدة (trigger يرفض DELETE على جداول الحركات)؛ الإلغاء فقط.
-- مفتاح service role لا يُستخدم إلا من src/lib/data/supabase/admin-client.ts (إنشاء مستخدم
-  وإعادة تعيين كلمة مرور)، ولا يوضع أبدًا في متغير NEXT_PUBLIC_*.
+- مفتاح service role لا يُستخدم إلا من src/lib/data/supabase/admin-client.ts (إنشاء مستخدم،
+  إعادة تعيين كلمة مرور، وتزويد عيادة جديدة عبر src/app/api/platform/provision-clinic)، ولا
+  يوضع أبدًا في متغير NEXT_PUBLIC_*.
+- النظام SaaS متعدد العملاء (multi-tenant) على قاعدة بيانات واحدة: كل عيادة صف في clinics
+  وكل مستخدم مربوط بـ clinic_id واحد عبر profiles، وRLS يعزل كل عيادة عن غيرها عبر
+  private.clinic_id(). اسم المستخدم (profiles.username) فريد على مستوى المنصة كلها وليس
+  لكل عيادة (migration 021)، لأن البريد الداخلي في Supabase Auth (username@clinic.internal)
+  يجب أن يكون فريدًا عالميًا.
+- إنشاء عيادة جديدة للعملاء يتم فقط عبر /platform (لوحة داخلية لصاحب المنصة فقط، محمية
+  بـ PLATFORM_ADMIN_SECRET) — لا تُنشأ العيادات يدويًا بالـ SQL ولا تُشارك صفحة /platform
+  مع العملاء.
 - المكونات لا تستورد من lib/data مباشرة؛ تمر عبر lib/services (axios) ← /api ← Repository.
 - أي حساب مالي مكانه lib/domain ومغطى باختبار (npm test).
 - المبالغ أعداد صحيحة، وكل حركة مالية تحمل currency.
@@ -35,3 +44,5 @@
 - NEXT_PUBLIC_SUPABASE_URL، NEXT_PUBLIC_SUPABASE_ANON_KEY، SUPABASE_SERVICE_ROLE_KEY (سرّي)،
   DATA_SOURCE=supabase، NEXT_PUBLIC_DATA_SOURCE=supabase (نسخة علنية تتحكم فقط بإخفاء قسم
   "إعادة ضبط التجربة" في الواجهة — لا قيمة حساسة فيها).
+- PLATFORM_ADMIN_SECRET (سرّي، لا NEXT_PUBLIC): مفتاح لوحة /platform الداخلية لإنشاء عيادات
+  جديدة. لا يُعطى لأي عميل.
