@@ -1,14 +1,15 @@
 // مسار داخلي خاص بصاحب المنصة فقط (ليس لعملاء النظام): إنشاء عيادة جديدة (tenant)
-// وأول حساب admin لها. محمي بمفتاح منصة سرّي (PLATFORM_ADMIN_SECRET) منفصل تمامًا
-// عن نظام تسجيل الدخول العادي RLS/الجلسات. يستخدم عميل service role (admin-client.ts)
-// لأنه يتجاوز نطاق العيادة الواحدة الذي يفرضه RLS على كل حساب عادي.
+// وأول حساب admin لها. محمي بمفتاح منصة سرّي (PLATFORM_ADMIN_SECRET) عبر ترويسة
+// x-platform-secret، منفصل تمامًا عن نظام تسجيل الدخول العادي RLS/الجلسات. يستخدم
+// عميل service role (admin-client.ts) لأنه يتجاوز نطاق العيادة الواحدة الذي يفرضه
+// RLS على كل حساب عادي.
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createSupabaseAdminClient, generateTemporaryPassword, usernameToEmail } from "@/lib/data/supabase/admin-client";
-import { isSupabaseMode } from "@/lib/data/supabase/env";
+import { checkPlatformAccess } from "../_auth";
 
 const schema = z.object({
-  secret: z.string().min(1),
+  clientName: z.string().trim().min(2, "اسم العميل قصير جدًا").max(200),
   clinicName: z.string().trim().min(2, "اسم العيادة قصير جدًا").max(200),
   username: z
     .string()
@@ -20,24 +21,16 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  if (!isSupabaseMode()) {
-    return NextResponse.json({ error: { message: "غير متاح إلا مع DATA_SOURCE=supabase" } }, { status: 400 });
-  }
-  const secret = process.env.PLATFORM_ADMIN_SECRET;
-  if (!secret) {
-    return NextResponse.json({ error: { message: "لم يُضبط PLATFORM_ADMIN_SECRET في متغيرات البيئة" } }, { status: 500 });
-  }
+  const denied = checkPlatformAccess(req);
+  if (denied) return denied;
 
   const body = await req.json().catch(() => null);
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: { message: parsed.error.issues[0]?.message ?? "بيانات غير صحيحة" } }, { status: 400 });
   }
-  if (parsed.data.secret !== secret) {
-    return NextResponse.json({ error: { message: "مفتاح المنصة غير صحيح" } }, { status: 403 });
-  }
 
-  const { clinicName, username } = parsed.data;
+  const { clientName, clinicName, username } = parsed.data;
   const admin = createSupabaseAdminClient();
 
   // 1) عيادة جديدة فارغة — تملأ بياناتها من الإعدادات بعد أول دخول
@@ -66,7 +59,7 @@ export async function POST(req: NextRequest) {
 
   const { error: profileErr } = await admin
     .from("profiles")
-    .insert({ id: created.user.id, clinic_id: clinic.id, full_name: "", username, role: "admin", is_active: true });
+    .insert({ id: created.user.id, clinic_id: clinic.id, full_name: clientName, username, role: "admin", is_active: true });
   if (profileErr) {
     // تراجع كامل: احذف المستخدم والعيادة
     await admin.auth.admin.deleteUser(created.user.id);
@@ -74,5 +67,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: { message: profileErr.message } }, { status: 500 });
   }
 
-  return NextResponse.json({ data: { clinicId: clinic.id, clinicName, username, temporaryPassword } });
+  return NextResponse.json({ data: { clinicId: clinic.id, clinicName, clientName, username, temporaryPassword } });
 }
