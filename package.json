@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/domain/balance.test.ts"
+    "test": "tsx --test src/lib/domain/balance.test.ts src/lib/data/supabase/supabase-repository.guard.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

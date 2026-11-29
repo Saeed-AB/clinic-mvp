@@ -740,7 +740,11 @@ export class SupabaseRepository implements Repository {
     if (input.phone !== undefined) patch.phone = input.phone;
     if (input.currency !== undefined) patch.base_currency = input.currency;
     if (input.fileNumberStart !== undefined) patch.file_number_start = input.fileNumberStart;
-    const { data, error } = await this.db.from("clinics").update(patch).select("*").single();
+    // لازم .eq("id", ...) صريح: بدون أي شرط WHERE يرفضه Postgres (إضافة أمان ضد
+    // تحديث كل الصفوف بالخطأ)، وأيضًا نحصر التحديث بعيادة الـ actor الحالية فقط
+    // بدل الاعتماد على RLS وحدها لعملية UPDATE.
+    const current = await this.getClinicRow();
+    const { data, error } = await this.db.from("clinics").update(patch).eq("id", current.id).select("*").single();
     if (error || !data) throw toAppError(error ?? { message: "NOT_FOUND" });
     this.clinicCache = null;
     return mapClinic(data);
