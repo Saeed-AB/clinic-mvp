@@ -81,6 +81,8 @@ export interface DebtorFilter {
   page?: number | null;
   /** تجاهل الصفحات وإرجاع كل النتائج (للتصدير فقط) */
   all?: boolean | null;
+  /** المدينون (افتراضي) أو أصحاب الأرصدة الدائنة (مرضى دفعوا أكثر من المستحق) */
+  kind?: "debt" | "credit" | null;
 }
 
 export interface PatientFilter {
@@ -142,6 +144,7 @@ export interface Repository {
   /** إعادة ترتيب الدور بالسحب والإفلات: وضع الزيارة بين زيارتين محددتين (أي منهما قد تكون null لحافة القائمة) */
   reorderVisit(actor: Actor, visitId: string, prevVisitId: string | null, nextVisitId: string | null): Promise<void>;
 
+  /** قائمة المدينين، أو أصحاب الأرصدة الدائنة عند filter.kind === "credit" */
   listDebtors(
     filter: DebtorFilter,
   ): Promise<{ rows: DebtorRow[]; total: number; count: number; matchCount: number; page: number; pageCount: number }>;

@@ -65,13 +65,14 @@ export function StatCard({
   label: string;
   value: ReactNode;
   hint?: ReactNode;
-  tone?: "default" | "debt" | "settled" | "warning" | "primary";
+  tone?: "default" | "debt" | "credit" | "settled" | "warning" | "primary";
   icon?: ReactNode;
   loading?: boolean;
 }) {
   const tones = {
     default: "text-foreground",
     debt: "text-debt",
+    credit: "text-credit",
     settled: "text-settled",
     warning: "text-open",
     primary: "text-primary",

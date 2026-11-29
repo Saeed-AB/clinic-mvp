@@ -8,5 +8,6 @@ export const GET = handler(async ({ repo, search }) =>
     sort: search.get("sort") === "oldest" ? "oldest" : "amount",
     inactiveDays: Number(search.get("inactiveDays")) || null,
     page: Number(search.get("page")) || 1,
+    kind: search.get("kind") === "credit" ? "credit" : "debt",
   }),
 );

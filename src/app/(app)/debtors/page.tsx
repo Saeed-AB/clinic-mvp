@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SimpleTabs } from "@/components/ui/tabs";
 import { Table, TableBody, TableHeader, TableRow, Td, Th } from "@/components/ui/table";
 import { Money, Num } from "@/components/shared/money";
 import { Pagination } from "@/components/shared/pagination";
@@ -23,6 +24,13 @@ import { useDrawers } from "@/stores/drawers";
 import { useLookups } from "@/stores/lookups";
 import { useIsAdmin } from "@/stores/session";
 
+type Kind = "debt" | "credit";
+
+const KIND_TABS: { value: Kind; label: string }[] = [
+  { value: "debt", label: "المدينون" },
+  { value: "credit", label: "لهم رصيد" },
+];
+
 function DebtorsView() {
   const params = useSearchParams();
   const router = useRouter();
@@ -31,9 +39,10 @@ function DebtorsView() {
   const isAdmin = useIsAdmin();
   const currency = useLookups((s) => s.data?.clinic.currency);
 
+  const kind = (params.get("kind") === "credit" ? "credit" : "debt") as Kind;
   const q = params.get("q") ?? "";
   const sort = (params.get("sort") === "oldest" ? "oldest" : "amount") as "amount" | "oldest";
-  const inactiveDays = Number(params.get("inactive")) || 0;
+  const inactiveDays = kind === "debt" ? Number(params.get("inactive")) || 0 : 0;
   const page = Math.max(1, Number(params.get("page")) || 1);
   const [term, setTerm] = useState(q);
   const [exporting, setExporting] = useState(false);
@@ -48,6 +57,13 @@ function DebtorsView() {
     router.replace(`${pathname}${next.toString() ? `?${next}` : ""}`, { scroll: false });
   };
 
+  function setKind(k: Kind) {
+    const next = new URLSearchParams();
+    if (k === "credit") next.set("kind", "credit");
+    router.replace(`${pathname}${next.toString() ? `?${next}` : ""}`, { scroll: false });
+    setTerm("");
+  }
+
   // بحث أثناء الكتابة بتأخير بسيط
   useEffect(() => {
     const t = setTimeout(() => {
@@ -58,26 +74,31 @@ function DebtorsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [term]);
 
-  const query: DebtorParams = { q, sort, inactiveDays: inactiveDays || "", page };
-  const { data, error, loading, reload } = useApi(() => reportsService.debtors(query), [q, sort, inactiveDays, page]);
+  const query: DebtorParams = { q, sort, inactiveDays: inactiveDays || "", page, kind };
+  const { data, error, loading, reload } = useApi(() => reportsService.debtors(query), [q, sort, inactiveDays, page, kind]);
+
+  const isDebt = kind === "debt";
+  const amountLabel = isDebt ? "المبلغ المستحق" : "الرصيد الدائن";
+  const amountTone = isDebt ? "text-debt" : "text-credit";
+  const sheetName = isDebt ? "المدينون" : "أصحاب الأرصدة";
 
   async function exportExcel() {
     setExporting(true);
     try {
       const res = await reportsService.debtorsExport(query);
       await exportSheet({
-        filename: `debtors-${todayAden()}.xlsx`,
-        sheetName: "المدينون",
+        filename: `${isDebt ? "debtors" : "credits"}-${todayAden()}.xlsx`,
+        sheetName,
         columns: [
           { header: "رقم الملف", key: "fileNumber", width: 12 },
           { header: "الاسم", key: "name", width: 34 },
           { header: "الجوال", key: "phone", width: 16 },
-          { header: "المبلغ المستحق", key: "balance", width: 16, numFmt: "#,##0" },
+          { header: amountLabel, key: "balance", width: 16, numFmt: "#,##0" },
           { header: "آخر زيارة", key: "lastVisit", width: 14 },
           { header: "آخر سداد", key: "lastPayment", width: 14 },
         ],
-        rows: res.rows.map((r) => ({ ...r, phone: r.phone ?? "", lastVisit: r.lastVisit ?? "", lastPayment: r.lastPayment ?? "لم يسدد" })),
-        totalRow: { name: `الإجمالي (${res.rows.length} مريض)`, balance: res.rows.reduce((s, r) => s + r.balance, 0) },
+        rows: res.rows.map((r) => ({ ...r, balance: Math.abs(r.balance), phone: r.phone ?? "", lastVisit: r.lastVisit ?? "", lastPayment: r.lastPayment ?? "لم يسدد" })),
+        totalRow: { name: `الإجمالي (${res.rows.length} مريض)`, balance: res.rows.reduce((s, r) => s + Math.abs(r.balance), 0) },
       });
       toast.success("تم تصدير ملف الإكسل");
     } catch (e) {
@@ -93,7 +114,7 @@ function DebtorsView() {
     <div className="space-y-5">
       <PageHeader
         title="المدينون والسداد"
-        description="المرضى الذين عليهم مبالغ مستحقة"
+        description={isDebt ? "المرضى الذين عليهم مبالغ مستحقة" : "المرضى الذين دفعوا أكثر من المستحق ولهم رصيد عند العيادة"}
         actions={
           isAdmin ? (
             <Button variant="outline" loading={exporting} onClick={exportExcel} disabled={!data?.rows.length}>
@@ -103,9 +124,16 @@ function DebtorsView() {
         }
       />
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="ملخص الديون">
-        <StatCard label="إجمالي الديون" tone="debt" loading={loading && !data} value={<Money value={data?.total ?? 0} currency={currency} />} />
-        <StatCard label="عدد المرضى المدينين" loading={loading && !data} value={<Num value={data?.count ?? 0} />} />
+      <SimpleTabs value={kind} onChange={setKind} items={KIND_TABS} />
+
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label={isDebt ? "ملخص الديون" : "ملخص الأرصدة الدائنة"}>
+        <StatCard
+          label={isDebt ? "إجمالي الديون" : "إجمالي الأرصدة الدائنة"}
+          tone={isDebt ? "debt" : "credit"}
+          loading={loading && !data}
+          value={<Money value={Math.abs(data?.total ?? 0)} currency={currency} />}
+        />
+        <StatCard label={isDebt ? "عدد المرضى المدينين" : "عدد المرضى أصحاب الرصيد"} loading={loading && !data} value={<Num value={data?.count ?? 0} />} />
       </section>
 
       <div className="flex flex-wrap gap-2">
@@ -119,24 +147,26 @@ function DebtorsView() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="amount">الأعلى مبلغًا</SelectItem>
+              <SelectItem value="amount">{isDebt ? "الأعلى مبلغًا" : "الأكبر رصيدًا"}</SelectItem>
               <SelectItem value="oldest">الأقدم سدادًا</SelectItem>
             </SelectContent>
           </Select>
         </div>
-        <div className="w-52">
-          <Select value={inactiveDays ? String(inactiveDays) : "all"} onValueChange={(v) => setParam("inactive", v === "all" ? "" : v)}>
-            <SelectTrigger aria-label="فلتر الفترة">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">كل الفترات</SelectItem>
-              <SelectItem value="30">لم يسدد منذ أكثر من شهر</SelectItem>
-              <SelectItem value="60">لم يسدد منذ أكثر من شهرين</SelectItem>
-              <SelectItem value="90">لم يسدد منذ أكثر من 3 أشهر</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        {isDebt ? (
+          <div className="w-52">
+            <Select value={inactiveDays ? String(inactiveDays) : "all"} onValueChange={(v) => setParam("inactive", v === "all" ? "" : v)}>
+              <SelectTrigger aria-label="فلتر الفترة">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">كل الفترات</SelectItem>
+                <SelectItem value="30">لم يسدد منذ أكثر من شهر</SelectItem>
+                <SelectItem value="60">لم يسدد منذ أكثر من شهرين</SelectItem>
+                <SelectItem value="90">لم يسدد منذ أكثر من 3 أشهر</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
       </div>
 
       <Card>
@@ -149,7 +179,7 @@ function DebtorsView() {
             {filtered ? (
               <p className="border-b border-border px-4 py-2.5 text-sm text-muted-foreground">
                 <Num value={data.matchCount} /> نتيجة بمجموع{" "}
-                <Money value={data.rows.reduce((s, r) => s + r.balance, 0)} currency={currency} className="font-medium text-foreground" />
+                <Money value={Math.abs(data.rows.reduce((s, r) => s + r.balance, 0))} currency={currency} className="font-medium text-foreground" />
                 {data.pageCount > 1 ? " في هذه الصفحة" : ""}
               </p>
             ) : null}
@@ -159,11 +189,11 @@ function DebtorsView() {
                   <Th>رقم الملف</Th>
                   <Th>الاسم</Th>
                   <Th className="max-sm:hidden">الجوال</Th>
-                  <Th className="text-end">المبلغ المستحق</Th>
+                  <Th className="text-end">{amountLabel}</Th>
                   <Th className="max-md:hidden">آخر زيارة</Th>
                   <Th className="max-md:hidden">آخر سداد</Th>
                   <Th>
-                    <span className="sr-only">سداد</span>
+                    <span className="sr-only">{isDebt ? "سداد" : "الملف"}</span>
                   </Th>
                 </TableRow>
               </TableHeader>
@@ -179,17 +209,23 @@ function DebtorsView() {
                       </Link>
                     </Td>
                     <Td className="max-sm:hidden">{r.phone ? <Num value={r.phone} /> : "—"}</Td>
-                    <Td className="text-end font-semibold text-debt">
-                      <Money value={r.balance} plain />
+                    <Td className={`text-end font-semibold ${amountTone}`}>
+                      <Money value={Math.abs(r.balance)} plain />
                     </Td>
                     <Td className="text-muted-foreground max-md:hidden">
                       <Num value={formatShortDate(r.lastVisit)} />
                     </Td>
                     <Td className="text-muted-foreground max-md:hidden">{r.lastPayment ? <Num value={formatShortDate(r.lastPayment)} /> : "لم يسدد"}</Td>
                     <Td className="text-end">
-                      <Button size="sm" variant="secondary" onClick={() => openDrawer("settlement", { patientId: r.patientId })}>
-                        <HandCoins /> سداد
-                      </Button>
+                      {isDebt ? (
+                        <Button size="sm" variant="secondary" onClick={() => openDrawer("settlement", { patientId: r.patientId })}>
+                          <HandCoins /> سداد
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant="outline" asChild>
+                          <Link href={`/patients/${r.patientId}`}>عرض الملف</Link>
+                        </Button>
+                      )}
                     </Td>
                   </TableRow>
                 ))}
@@ -206,8 +242,10 @@ function DebtorsView() {
               </Button>
             }
           />
-        ) : (
+        ) : isDebt ? (
           <EmptyState title="لا يوجد مرضى مدينون" description="كل المرضى خالصون. الدفع المقدّم يتسجل من ملف المريض." />
+        ) : (
+          <EmptyState title="لا يوجد مرضى لهم رصيد دائن" description="الرصيد الدائن ينشأ عند دفع مبلغ أكبر من المستحق على المريض." />
         )}
       </Card>
     </div>

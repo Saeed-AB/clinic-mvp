@@ -6,6 +6,8 @@ export interface DebtorParams {
   sort?: "amount" | "oldest";
   inactiveDays?: number | "";
   page?: number;
+  /** المدينون (افتراضي) أو أصحاب الأرصدة الدائنة */
+  kind?: "debt" | "credit";
 }
 
 export const reportsService = {

@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,20 +10,24 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { BalanceBadge, indicatorText } from "@/components/shared/badges";
-import { Money } from "@/components/shared/money";
+import { BalanceBadge, CancelledBadge, indicatorText } from "@/components/shared/badges";
+import { Money, Num } from "@/components/shared/money";
 import { MoneyInput } from "@/components/shared/money-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/api/client";
 import { balanceIndicator } from "@/lib/domain/balance";
 import { formKeyHandler } from "@/lib/form-keys";
+import { formatDateTime } from "@/lib/format/date";
 import { CURRENCY_LABEL, formatMoney, toLatinDigits } from "@/lib/format/money";
 import { patientsService } from "@/lib/services/patients";
-import type { PatientSummary } from "@/lib/types";
+import type { LedgerEntry, PatientSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useDrawers } from "@/stores/drawers";
 import { useLookups } from "@/stores/lookups";
 import { UnsavedGuard } from "./unsaved-guard";
+
+/** أحدث 5 دفعات سداد سابقة تُعرض داخل الشيت؛ البقية تُرى من سجل حركات المريض */
+const RECENT_SETTLEMENTS = 5;
 
 export function SettlementDrawer() {
   const { open, payload, close, bump } = useDrawers();
@@ -39,6 +44,8 @@ export function SettlementDrawer() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [guard, setGuard] = useState(false);
+  const [settlements, setSettlements] = useState<LedgerEntry[] | null>(null);
+  const [settlementsError, setSettlementsError] = useState<string | null>(null);
 
   const currency = lookups?.clinic.currency ?? "YER";
   const methods = lookups?.paymentMethods.filter((m) => m.active) ?? [];
@@ -51,6 +58,8 @@ export function SettlementDrawer() {
     setNote("");
     setErrors({});
     setServerError(null);
+    setSettlements(null);
+    setSettlementsError(null);
     loadLookups().then((l) => setMethodId(l?.paymentMethods.find((m) => m.active)?.id ?? ""));
     if (payload.patientId) {
       patientsService
@@ -60,6 +69,10 @@ export function SettlementDrawer() {
           if (p.balance > 0) setAmount(String(p.balance));
         })
         .catch((e) => setServerError(errorMessage(e)));
+      patientsService
+        .ledger(payload.patientId)
+        .then((entries) => setSettlements(entries.filter((e) => e.type === "settlement")))
+        .catch((e) => setSettlementsError(errorMessage(e)));
     }
   }, [isOpen, payload.patientId, loadLookups]);
 
@@ -133,6 +146,39 @@ export function SettlementDrawer() {
           ) : (
             <Skeleton className="h-24 w-full" />
           )}
+
+          {patient ? (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">الدفعات السابقة</p>
+              {settlements === null ? (
+                <Skeleton className="h-14 w-full" />
+              ) : settlementsError ? (
+                <p className="text-xs text-debt">{settlementsError}</p>
+              ) : settlements.length === 0 ? (
+                <p className="rounded-lg bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">لا توجد دفعات سابقة</p>
+              ) : (
+                <ul className="divide-y divide-border rounded-lg border border-border">
+                  {settlements.slice(0, RECENT_SETTLEMENTS).map((e) => (
+                    <li key={e.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                      <div className="min-w-0">
+                        <p className={cn("truncate", e.cancelled && "text-muted-foreground line-through")}>{e.details}</p>
+                        <p className="text-xs text-muted-foreground">{formatDateTime(e.date)}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Money value={e.credit} plain className={cn("font-semibold", e.cancelled ? "text-muted-foreground" : "text-settled")} />
+                        {e.cancelled ? <CancelledBadge reason={e.cancelReason} /> : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {settlements && settlements.length > RECENT_SETTLEMENTS ? (
+                <Link href={`/patients/${patient.id}`} className="text-xs text-primary hover:underline">
+                  عرض كل السجل (<Num value={settlements.length} /> دفعة)
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
 
           <Field label="المبلغ المدفوع" htmlFor="s-amount" required error={errors.amount}>
             <MoneyInput id="s-amount" autoFocus value={amount} suffix={CURRENCY_LABEL[currency]} aria-invalid={!!errors.amount} onChange={(e) => setAmount(e.target.value)} />

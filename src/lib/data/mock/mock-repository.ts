@@ -704,12 +704,13 @@ export class MockRepository implements Repository {
 
   async listDebtors(filter: DebtorFilter) {
     const today = todayAden();
+    const kind = filter.kind === "credit" ? "credit" : "debt";
     const rows: DebtorRow[] = [];
     const visitsByPatient = groupBy(this.db.visits, (v) => v.patientId);
     const paysByPatient = groupBy(this.db.payments.filter((p) => !p.cancelled), (p) => p.patientId);
     for (const p of this.db.patients) {
       const balance = this.balanceOf(p.id);
-      if (balance <= 0) continue;
+      if (kind === "credit" ? balance >= 0 : balance <= 0) continue;
       const visits = (visitsByPatient.get(p.id) ?? []).filter(countsInBalance);
       const pays = paysByPatient.get(p.id) ?? [];
       const lastVisit = visits.reduce<string | null>((m, v) => (!m || v.date > m ? v.date : m), null);
@@ -740,7 +741,8 @@ export class MockRepository implements Repository {
     if (filter.sort === "oldest") {
       list = list.slice().sort((a, b) => (a.lastPayment ?? "0000").localeCompare(b.lastPayment ?? "0000"));
     } else {
-      list = list.slice().sort((a, b) => b.balance - a.balance);
+      // الديون: الأعلى مبلغًا أولًا (balance موجب). الأرصدة الدائنة: الأكبر دائنيةً أولًا (balance سالب فيُرتب تصاعديًا)
+      list = list.slice().sort((a, b) => (kind === "credit" ? a.balance - b.balance : b.balance - a.balance));
     }
     const matchCount = list.length;
     if (filter.all) return { rows: list, total, count, matchCount, page: 1, pageCount: 1 };

@@ -690,7 +690,8 @@ export class SupabaseRepository implements Repository {
 
   async listDebtors(filter: DebtorFilter) {
     const today = todayAden();
-    const { data, error } = await this.db.from("patients_overview").select("*").eq("indicator", "debt");
+    const kind = filter.kind === "credit" ? "credit" : "debt";
+    const { data, error } = await this.db.from("patients_overview").select("*").eq("indicator", kind);
     if (error) throw toAppError(error);
     const all: DebtorRow[] = (data ?? []).map((r) => ({
       patientId: r.id!, fileNumber: r.file_number!, name: r.full_name!, phone: r.phone,
@@ -712,9 +713,12 @@ export class SupabaseRepository implements Repository {
         return !ref || diffDays(ref, today) > n;
       });
     }
+    // الديون: الأعلى مبلغًا أولًا (balance موجب). الأرصدة الدائنة: الأكبر دائنيةً أولًا (balance سالب فيُرتب تصاعديًا)
     list = filter.sort === "oldest"
       ? [...list].sort((a, b) => (a.lastPayment ?? "0000").localeCompare(b.lastPayment ?? "0000"))
-      : [...list].sort((a, b) => b.balance - a.balance);
+      : kind === "credit"
+        ? [...list].sort((a, b) => a.balance - b.balance)
+        : [...list].sort((a, b) => b.balance - a.balance);
 
     const matchCount = list.length;
     if (filter.all) return { rows: list, total, count, matchCount, page: 1, pageCount: 1 };
