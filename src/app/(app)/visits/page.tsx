@@ -85,11 +85,9 @@ function VisitsView() {
         title="الزيارات"
         description={formatDate(date)}
         actions={
-          !isPastDate ? (
-            <Button onClick={() => openDrawer("visit")}>
-              <CalendarPlus /> زيارة جديدة
-            </Button>
-          ) : undefined
+          <Button onClick={() => openDrawer("visit")}>
+            <CalendarPlus /> زيارة جديدة
+          </Button>
         }
       />
 
