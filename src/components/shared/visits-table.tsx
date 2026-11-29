@@ -10,8 +10,20 @@ import { VisitStatusBadge } from "./badges";
 import { Money, Num } from "./money";
 
 /** جدول الزيارات: جدول على الشاشات الكبيرة وبطاقات على الجوال. الزيارات المفتوحة بارزة */
-export function VisitsTable({ rows, currency, compact }: { rows: VisitRow[]; currency?: Currency; compact?: boolean }) {
+export function VisitsTable({
+  rows,
+  currency,
+  compact,
+  onRowClick,
+}: {
+  rows: VisitRow[];
+  currency?: Currency;
+  compact?: boolean;
+  /** عند تمريرها تُفتح تفاصيل الزيارة في Sheet بدل الانتقال لصفحة منفصلة */
+  onRowClick?: (id: string) => void;
+}) {
   const router = useRouter();
+  const go = (id: string) => (onRowClick ? onRowClick(id) : router.push(`/visits/${id}`));
   return (
     <>
       <div className="hidden md:block">
@@ -36,7 +48,7 @@ export function VisitsTable({ rows, currency, compact }: { rows: VisitRow[]; cur
             {rows.map((r) => (
               <TableRow
                 key={r.id}
-                onClick={() => router.push(`/visits/${r.id}`)}
+                onClick={() => go(r.id)}
                 className={cn(
                   "cursor-pointer transition-colors hover:bg-muted/60",
                   r.status === "open" && "bg-open-soft/50 shadow-[inset_-3px_0_0_var(--color-open)]",
@@ -50,7 +62,17 @@ export function VisitsTable({ rows, currency, compact }: { rows: VisitRow[]; cur
                   <Num value={String(r.fileNumber)} />
                 </Td>
                 <Td className="font-medium">
-                  <Link href={`/visits/${r.id}`} onClick={(e) => e.stopPropagation()} className={cn("hover:underline", r.status === "cancelled" && "line-through")}>
+                  <Link
+                    href={`/visits/${r.id}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (onRowClick) {
+                        e.preventDefault();
+                        onRowClick(r.id);
+                      }
+                    }}
+                    className={cn("hover:underline", r.status === "cancelled" && "line-through")}
+                  >
                     {r.patientName}
                   </Link>
                 </Td>
@@ -82,6 +104,12 @@ export function VisitsTable({ rows, currency, compact }: { rows: VisitRow[]; cur
           <li key={r.id}>
             <Link
               href={`/visits/${r.id}`}
+              onClick={(e) => {
+                if (onRowClick) {
+                  e.preventDefault();
+                  onRowClick(r.id);
+                }
+              }}
               className={cn("flex items-center gap-3 px-4 py-3 hover:bg-muted/60", r.status === "open" && "bg-open-soft/50 shadow-[inset_-3px_0_0_var(--color-open)]")}
             >
               <div className="min-w-0 flex-1">

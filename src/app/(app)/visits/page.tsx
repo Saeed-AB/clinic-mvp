@@ -13,6 +13,7 @@ import { Pagination } from "@/components/shared/pagination";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, StatCard } from "@/components/shared/states";
 import { STATUS_LABEL } from "@/components/shared/badges";
 import { VisitsTable } from "@/components/shared/visits-table";
+import { VisitDetailsSheet } from "@/components/visits/visit-details-sheet";
 import { formatDate, todayAden } from "@/lib/format/date";
 import { toLatinDigits } from "@/lib/format/money";
 import { visitsService } from "@/lib/services/visits";
@@ -34,6 +35,8 @@ function VisitsView() {
   const doctorId = params.get("doctor") || "";
   const q = params.get("q") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
+  const visitId = params.get("visit");
+  const isPastDate = date < todayAden();
   const [term, setTerm] = useState(q);
 
   useEffect(() => setTerm(q), [q]);
@@ -68,9 +71,11 @@ function VisitsView() {
         title="الزيارات"
         description={formatDate(date)}
         actions={
-          <Button onClick={() => openDrawer("visit")}>
-            <CalendarPlus /> زيارة جديدة
-          </Button>
+          !isPastDate ? (
+            <Button onClick={() => openDrawer("visit")}>
+              <CalendarPlus /> زيارة جديدة
+            </Button>
+          ) : undefined
         }
       />
 
@@ -134,7 +139,7 @@ function VisitsView() {
           <ErrorState message={error} onRetry={reload} />
         ) : data && data.rows.length ? (
           <>
-            <VisitsTable rows={data.rows} currency={currency} />
+            <VisitsTable rows={data.rows} currency={currency} onRowClick={(id) => setParam("visit", id, false)} />
             <Pagination page={data.page} pageCount={data.pageCount} total={data.total} onChange={(p) => setParam("page", String(p), false)} />
           </>
         ) : filtered ? (
@@ -157,13 +162,17 @@ function VisitsView() {
           <EmptyState
             title="لا توجد زيارات في هذا اليوم"
             action={
-              <Button onClick={() => openDrawer("visit")}>
-                <CalendarPlus /> زيارة جديدة
-              </Button>
+              !isPastDate ? (
+                <Button onClick={() => openDrawer("visit")}>
+                  <CalendarPlus /> زيارة جديدة
+                </Button>
+              ) : undefined
             }
           />
         )}
       </Card>
+
+      <VisitDetailsSheet visitId={visitId} onOpenChange={(open) => !open && setParam("visit", "", false)} />
     </div>
   );
 }
