@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -63,6 +64,7 @@ export function VisitDrawer() {
   const [dirty, setDirty] = useState(false);
   const [guard, setGuard] = useState(false);
   const [loadingPatient, setLoadingPatient] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const today = todayAden();
@@ -77,6 +79,7 @@ export function VisitDrawer() {
     if (!isOpen) return;
     setQuery("");
     setResults(null);
+    setPickerOpen(false);
     setQuickNew(false);
     setNp({ name: "", gender: "", phone: "", age: "" });
     setDate(todayAden());
@@ -117,6 +120,7 @@ export function VisitDrawer() {
       const list = [...(r.byFileNumber ? [r.byFileNumber] : []), ...r.byPhone.filter((p) => p.id !== r.byFileNumber?.id), ...r.byName];
       setResults(list);
       if (list.length === 1) pickPatient(list[0]);
+      else if (list.length > 1) setPickerOpen(true);
     } catch (e) {
       setServerError(errorMessage(e));
     } finally {
@@ -128,6 +132,7 @@ export function VisitDrawer() {
     setPatient(p);
     setQuickNew(false);
     setDirty(true);
+    setPickerOpen(false);
     setErrors((e) => ({ ...e, patient: "" }));
   }
 
@@ -301,24 +306,6 @@ export function VisitDrawer() {
                   </Button>
                 </div>
                 {errors.patient ? <p className="text-xs text-debt">{errors.patient}</p> : null}
-                {results && results.length > 1 ? (
-                  <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border" aria-label="نتائج البحث">
-                    {results.map((p) => (
-                      <li key={p.id}>
-                        <button type="button" onClick={() => pickPatient(p)} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-start hover:bg-muted">
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium">{p.name}</span>
-                            <span className="text-xs text-muted-foreground">
-                              ملف <span className="num">{p.fileNumber}</span>
-                              {p.age != null ? ` · ${p.age} سنة` : ""}
-                            </span>
-                          </span>
-                          <BalanceBadge indicator={p.indicator} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
                 {results && results.length === 0 ? <p className="text-sm text-muted-foreground">لا يوجد مريض بهذا الرقم.</p> : null}
                 <Button
                   variant="secondary"
@@ -468,6 +455,30 @@ export function VisitDrawer() {
         </SheetContent>
       </Sheet>
       <UnsavedGuard open={guard} onOpenChange={setGuard} onDiscard={close} />
+      <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>اختر المريض</DialogTitle>
+            <DialogDescription>عدة مرضى مطابقون لبحثك — اختر الصحيح</DialogDescription>
+          </DialogHeader>
+          <ul className="mt-4 max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border" aria-label="نتائج البحث">
+            {(results ?? []).map((p) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => pickPatient(p)} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-start hover:bg-muted">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">{p.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      ملف <span className="num">{p.fileNumber}</span>
+                      {p.age != null ? ` · ${p.age} سنة` : ""}
+                    </span>
+                  </span>
+                  <BalanceBadge indicator={p.indicator} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
