@@ -30,6 +30,8 @@ export interface Db {
   auditLogs: AuditLog[];
   counters: { visit: number; id: number };
   seededFor: string;
+  /** ترتيب دور كل زيارة (داخل نفس الطبيب ونفس اليوم)؛ يبدأ كرقم الزيارة عند الإنشاء وقابل لإعادة الترتيب */
+  visitQueuePositions: Record<string, number>;
 }
 
 function mulberry32(seed: number) {
@@ -284,5 +286,6 @@ export function createSeed(): Db {
     auditLogs: [],
     counters: { visit: visitNo, id: idc },
     seededFor: today,
+    visitQueuePositions: Object.fromEntries(visits.map((v) => [v.id, v.number])),
   };
 }

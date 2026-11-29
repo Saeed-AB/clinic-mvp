@@ -135,7 +135,7 @@ export class MockRepository implements Repository {
     return this.db.payments.filter((p) => p.visitId === visitId);
   }
 
-  private visitRow(v: Visit): VisitRow {
+  private visitRow(v: Visit, queueNo: number | null = null): VisitRow {
     const p = this.findPatient(v.patientId);
     const services = this.visitServices(v.id);
     const total = v.status === "cancelled" ? 0 : visitTotal(v, services);
@@ -154,7 +154,28 @@ export class MockRepository implements Repository {
       total,
       paid,
       remaining: v.status === "cancelled" || v.status === "scheduled" ? 0 : total - paid,
+      queueNo,
     };
+  }
+
+  /**
+   * ترتيب الدور لكل زيارة بين زيارات نفس الطبيب في نفس اليوم (غير الملغاة وغير المكتملة)،
+   * يُحسب دائمًا من زيارات اليوم كاملة (قبل فلتر الطبيب/البحث) فيبقى ثابتًا مهما كان الفلتر الحالي.
+   */
+  private queueNoMap(dayVisits: Visit[]): Map<string, number> {
+    const byDoctor = new Map<string, Visit[]>();
+    for (const v of dayVisits) {
+      if (v.status !== "scheduled" && v.status !== "open") continue;
+      const arr = byDoctor.get(v.doctorId) ?? [];
+      arr.push(v);
+      byDoctor.set(v.doctorId, arr);
+    }
+    const map = new Map<string, number>();
+    for (const arr of byDoctor.values()) {
+      arr.sort((a, b) => (this.db.visitQueuePositions[a.id] ?? a.number) - (this.db.visitQueuePositions[b.id] ?? b.number));
+      arr.forEach((v, i) => map.set(v.id, i + 1));
+    }
+    return map;
   }
 
   private details(v: Visit): VisitDetails {
@@ -165,6 +186,11 @@ export class MockRepository implements Repository {
     const total = sTotal - discount;
     const paid = paymentsTotal(payments);
     const doctor = this.db.doctors.find((d) => d.id === v.doctorId)!;
+    let queueNo: number | null = null;
+    if (v.status === "scheduled" || v.status === "open") {
+      const qMap = this.queueNoMap(this.db.visits.filter((x) => x.date === v.date));
+      queueNo = qMap.get(v.id) ?? null;
+    }
     return {
       visit: v,
       patient: this.summary(this.findPatient(v.patientId)),
@@ -177,6 +203,7 @@ export class MockRepository implements Repository {
       totals: { services: sTotal, discount, total, paid, remaining: total - paid },
       createdByName: this.userName(v.createdBy),
       clinic: this.db.clinic,
+      queueNo,
     };
   }
 
@@ -274,7 +301,8 @@ export class MockRepository implements Repository {
 
   async getDashboard(actor: Actor, date: string): Promise<DashboardData> {
     const dayVisits = this.db.visits.filter((v) => v.date === date);
-    const rows = dayVisits.map((v) => this.visitRow(v)).sort((a, b) => a.time.localeCompare(b.time));
+    const qMap = this.queueNoMap(dayVisits);
+    const rows = dayVisits.map((v) => this.visitRow(v, qMap.get(v.id) ?? null)).sort((a, b) => a.time.localeCompare(b.time));
     const closing = await this.getDailyClosing(date);
     const data: DashboardData = {
       date,
@@ -406,9 +434,10 @@ export class MockRepository implements Repository {
   async listVisits(filter: VisitFilter) {
     let list = this.db.visits.filter((v) => v.date === filter.date);
     const summarySource = list;
+    const qMap = this.queueNoMap(summarySource);
     if (filter.status) list = list.filter((v) => v.status === filter.status);
     if (filter.doctorId) list = list.filter((v) => v.doctorId === filter.doctorId);
-    let rows = list.map((v) => this.visitRow(v)).sort((a, b) => a.time.localeCompare(b.time));
+    let rows = list.map((v) => this.visitRow(v, qMap.get(v.id) ?? null)).sort((a, b) => a.time.localeCompare(b.time));
     const q = filter.q?.trim();
     if (q) {
       const digits = q.replace(/[^\d]/g, "");
@@ -481,6 +510,7 @@ export class MockRepository implements Repository {
       treatmentPlanId: null,
     };
     this.db.visits.push(v);
+    this.db.visitQueuePositions[v.id] = v.number;
     this.audit(actor, "create", "visit", v.id, null, v);
 
     for (const s of input.services ?? []) this.pushService(actor, v, s.serviceId, s.price);
@@ -513,6 +543,24 @@ export class MockRepository implements Repository {
 
   async getVisit(id: string) {
     return this.details(this.findVisit(id));
+  }
+
+  async moveVisit(_actor: Actor, visitId: string, direction: "up" | "down") {
+    const v = this.findVisit(visitId);
+    if (v.status !== "scheduled" && v.status !== "open") {
+      throw new AppError("VALIDATION", "لا يمكن إعادة ترتيب زيارة مكتملة أو ملغاة");
+    }
+    const siblings = this.db.visits
+      .filter((x) => x.doctorId === v.doctorId && x.date === v.date && (x.status === "scheduled" || x.status === "open"))
+      .sort((a, b) => (this.db.visitQueuePositions[a.id] ?? a.number) - (this.db.visitQueuePositions[b.id] ?? b.number));
+    const idx = siblings.findIndex((s) => s.id === v.id);
+    const neighborIdx = direction === "up" ? idx - 1 : idx + 1;
+    const neighbor = siblings[neighborIdx];
+    if (!neighbor) return; // على الحافة بالفعل، لا شيء لتبديله
+    const vPos = this.db.visitQueuePositions[v.id] ?? v.number;
+    const nPos = this.db.visitQueuePositions[neighbor.id] ?? neighbor.number;
+    this.db.visitQueuePositions[v.id] = nPos;
+    this.db.visitQueuePositions[neighbor.id] = vPos;
   }
 
   async checkInVisit(actor: Actor, id: string) {

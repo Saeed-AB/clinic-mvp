@@ -336,6 +336,22 @@ export class SupabaseRepository implements Repository {
     const paidMap = new Map<string, number>();
     for (const p of pays ?? []) paidMap.set(p.visit_id!, (paidMap.get(p.visit_id!) ?? 0) + p.amount);
     const patMap = new Map<string, Row<"patients">>((patients ?? []).map((p: Row<"patients">) => [p.id, p]));
+
+    // ترتيب الدور: يُحسب من كل زيارات اليوم (هذا الطابور) قبل أي فلترة بحث أو تصفّح صفحات،
+    // فيبقى ثابتًا وصحيحًا مهما كان البحث الحالي أو رقم الصفحة المعروضة.
+    const queueNoMap = new Map<string, number>();
+    const byDoctor = new Map<string, Row<"visits">[]>();
+    for (const v of rows) {
+      if (v.status !== "scheduled" && v.status !== "open") continue;
+      const arr = byDoctor.get(v.doctor_id) ?? [];
+      arr.push(v);
+      byDoctor.set(v.doctor_id, arr);
+    }
+    for (const arr of byDoctor.values()) {
+      arr.sort((a, b) => a.queue_position - b.queue_position);
+      arr.forEach((v, i) => queueNoMap.set(v.id, i + 1));
+    }
+
     const out: VisitRow[] = [];
     for (const v of rows) {
       const t = totalsMap.get(v.id);
@@ -356,6 +372,7 @@ export class SupabaseRepository implements Repository {
         total,
         paid,
         remaining: total - paid,
+        queueNo: queueNoMap.get(v.id) ?? null,
       });
     }
     return out;
@@ -577,6 +594,19 @@ export class SupabaseRepository implements Repository {
     const total = visitTotal(visit, services);
     const paid = paymentsTotal(payments);
 
+    let queueNo: number | null = null;
+    if (visit.status === "scheduled" || visit.status === "open") {
+      const { data: siblings } = await this.db
+        .from("visits")
+        .select("id, queue_position")
+        .eq("doctor_id", visit.doctorId)
+        .eq("visit_date", visit.date)
+        .in("status", ["scheduled", "open"]);
+      const sorted = (siblings ?? []).slice().sort((a, b) => a.queue_position - b.queue_position);
+      const idx = sorted.findIndex((s) => s.id === visit.id);
+      queueNo = idx >= 0 ? idx + 1 : null;
+    }
+
     return {
       visit,
       patient,
@@ -586,6 +616,7 @@ export class SupabaseRepository implements Repository {
       totals: { services: sTotal, discount, total, paid, remaining: total - paid },
       createdByName: await this.userName(visit.createdBy),
       clinic,
+      queueNo,
     };
   }
 
@@ -596,6 +627,10 @@ export class SupabaseRepository implements Repository {
   async checkInVisit(_actor: Actor, id: string) {
     assertNoError(await this.db.rpc("check_in_visit", { p_visit_id: id }));
     return this.details(id);
+  }
+
+  async moveVisit(_actor: Actor, visitId: string, direction: "up" | "down") {
+    assertNoError(await this.db.rpc("move_visit", { p_visit_id: visitId, p_direction: direction }));
   }
 
   async closeVisit(_actor: Actor, id: string) {

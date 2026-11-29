@@ -47,7 +47,7 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return null;
 
-  const { visit, patient, doctor, services, payments, totals, clinic } = data;
+  const { visit, patient, doctor, services, payments, totals, clinic, queueNo } = data;
   const currency = visit.currency;
   const status = visit.status;
   const isCancelled = status === "cancelled";
@@ -98,6 +98,11 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
                 زيارة رقم <Num value={String(visit.number)} />
               </h1>
               <VisitStatusBadge status={status} />
+              {queueNo != null ? (
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  الدور <Num value={String(queueNo)} />
+                </span>
+              ) : null}
             </div>
             <p className="text-sm text-muted-foreground">{formatDate(visit.date)}</p>
             <p>

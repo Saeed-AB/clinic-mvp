@@ -3,6 +3,7 @@
 import { CalendarPlus, FilterX, Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ import { EmptyState, ErrorState, LoadingRows, PageHeader, StatCard } from "@/com
 import { STATUS_LABEL } from "@/components/shared/badges";
 import { VisitsTable } from "@/components/shared/visits-table";
 import { VisitDetailsSheet } from "@/components/visits/visit-details-sheet";
+import { errorMessage } from "@/lib/api/client";
 import { formatDate, todayAden } from "@/lib/format/date";
 import { toLatinDigits } from "@/lib/format/money";
 import { visitsService } from "@/lib/services/visits";
@@ -64,6 +66,18 @@ function VisitsView() {
     [date, status, doctorId, q, page],
   );
   const filtered = !!status || !!doctorId || !!q;
+
+  // تحريك الدور يكون واضحًا فقط عند تصفية طبيب واحد (حتى تتطابق الصفوف المتجاورة في الجدول مع دور نفس الطبيب فعليًا)
+  // ولتاريخ اليوم أو القادم فقط.
+  const canReorder = !!doctorId && !isPastDate;
+  const move = async (id: string, direction: "up" | "down") => {
+    try {
+      await visitsService.move(id, direction);
+      reload();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -126,6 +140,10 @@ function VisitsView() {
         </div>
       </div>
 
+      {!doctorId && !isPastDate && data && data.rows.some((r) => r.queueNo != null) ? (
+        <p className="text-xs text-muted-foreground">صفِّ النتائج حسب طبيب واحد لإعادة ترتيب الدور.</p>
+      ) : null}
+
       <section aria-label="ملخص" className="grid grid-cols-3 gap-3">
         <StatCard label="عدد الزيارات" loading={loading && !data} value={<Num value={data?.summary.count ?? 0} />} />
         <StatCard label="منها مفتوحة" loading={loading && !data} tone={data && data.summary.open > 0 ? "warning" : "default"} value={<Num value={data?.summary.open ?? 0} />} />
@@ -139,7 +157,12 @@ function VisitsView() {
           <ErrorState message={error} onRetry={reload} />
         ) : data && data.rows.length ? (
           <>
-            <VisitsTable rows={data.rows} currency={currency} onRowClick={(id) => setParam("visit", id, false)} />
+            <VisitsTable
+              rows={data.rows}
+              currency={currency}
+              onRowClick={(id) => setParam("visit", id, false)}
+              onMove={canReorder ? move : undefined}
+            />
             <Pagination page={data.page} pageCount={data.pageCount} total={data.total} onChange={(p) => setParam("page", String(p), false)} />
           </>
         ) : filtered ? (

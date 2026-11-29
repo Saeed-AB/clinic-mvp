@@ -20,4 +20,5 @@ export const visitsService = {
   addPayment: (id: string, input: PaymentInput) => post<VisitDetails>(`/visits/${id}/payments`, input),
   cancelPayment: (paymentId: string, reason: string) =>
     post<{ patientId: string; visitId: string | null }>(`/payments/${paymentId}/cancel`, { reason }),
+  move: (id: string, direction: "up" | "down") => post<void>(`/visits/${id}/move`, { direction }),
 };

@@ -162,6 +162,8 @@ export interface VisitRow {
   total: number;
   paid: number;
   remaining: number;
+  /** ترتيب الدور بين زيارات نفس الطبيب في نفس اليوم (غير الملغاة)؛ null لو ملغاة */
+  queueNo: number | null;
 }
 
 export interface VisitServiceView extends VisitService {
@@ -182,6 +184,8 @@ export interface VisitDetails {
   totals: { services: number; discount: number; total: number; paid: number; remaining: number };
   createdByName: string;
   clinic: Clinic;
+  /** ترتيب الدور بين زيارات نفس الطبيب في نفس اليوم (غير الملغاة)؛ null لو ملغاة أو مكتملة */
+  queueNo: number | null;
 }
 
 export type LedgerType = "visit" | "payment" | "settlement" | "opening";

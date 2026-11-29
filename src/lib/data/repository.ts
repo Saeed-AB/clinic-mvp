@@ -138,6 +138,7 @@ export interface Repository {
   setDiscount(actor: Actor, visitId: string, input: { value: number; type: "amount" | "percent" }): Promise<VisitDetails>;
   addVisitPayment(actor: Actor, visitId: string, input: PaymentInput): Promise<VisitDetails>;
   cancelPayment(actor: Actor, paymentId: string, reason: string): Promise<{ patientId: string; visitId: string | null }>;
+  moveVisit(actor: Actor, visitId: string, direction: "up" | "down"): Promise<void>;
 
   listDebtors(
     filter: DebtorFilter,

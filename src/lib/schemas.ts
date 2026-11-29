@@ -69,6 +69,7 @@ export const visitSchema = z
 export const serviceLineSchema = z.object({ serviceId: z.string().min(1, "اختر الخدمة"), price: money });
 export const priceSchema = z.object({ price: money });
 export const reasonSchema = z.object({ reason: z.string().trim().min(3, "اذكر سبب الإلغاء (3 أحرف على الأقل)").max(300) });
+export const moveVisitSchema = z.object({ direction: z.enum(["up", "down"]) });
 export const discountSchema = z.object({ value: z.coerce.number().min(0, "الخصم لا يكون سالبًا"), type: z.enum(["amount", "percent"]) });
 export const openingBalanceSchema = z.object({ amount: positiveMoney, note: optionalText });
 export const loginSchema = z.object({

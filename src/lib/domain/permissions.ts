@@ -13,6 +13,7 @@ export type Action =
   | "visit.pay"
   | "visit.close"
   | "visit.cancel"
+  | "visit.reorder"
   | "payment.cancel"
   | "openingBalance.add"
   | "debtors.view"

@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronLeft } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableHeader, TableRow, Td, Th } from "@/components/ui/table";
 import type { Currency, VisitRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -15,12 +16,15 @@ export function VisitsTable({
   currency,
   compact,
   onRowClick,
+  onMove,
 }: {
   rows: VisitRow[];
   currency?: Currency;
   compact?: boolean;
   /** عند تمريرها تُفتح تفاصيل الزيارة في Sheet بدل الانتقال لصفحة منفصلة */
   onRowClick?: (id: string) => void;
+  /** عند تمريرها تظهر أزرار تحريك الدور لأعلى/لأسفل (تُعرض فقط عند تصفية طبيب واحد) */
+  onMove?: (id: string, direction: "up" | "down") => void;
 }) {
   const router = useRouter();
   const go = (id: string) => (onRowClick ? onRowClick(id) : router.push(`/visits/${id}`));
@@ -30,6 +34,7 @@ export function VisitsTable({
         <Table>
           <TableHeader>
             <TableRow>
+              <Th>الدور</Th>
               <Th>الوقت</Th>
               <Th>رقم الملف</Th>
               <Th>الاسم</Th>
@@ -55,6 +60,43 @@ export function VisitsTable({
                   r.status === "cancelled" && "text-muted-foreground",
                 )}
               >
+                <Td>
+                  {r.queueNo != null ? (
+                    <div className="flex items-center gap-1">
+                      <Num value={String(r.queueNo)} className="w-4 text-center font-medium text-muted-foreground" />
+                      {onMove ? (
+                        <div className="flex flex-col">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-5"
+                            aria-label="تحريك لأعلى"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onMove(r.id, "up");
+                            }}
+                          >
+                            <ChevronUp className="size-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-5"
+                            aria-label="تحريك لأسفل"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onMove(r.id, "down");
+                            }}
+                          >
+                            <ChevronDown className="size-3.5" />
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </Td>
                 <Td>
                   <Num value={r.time} className="text-muted-foreground" />
                 </Td>
@@ -112,6 +154,41 @@ export function VisitsTable({
               }}
               className={cn("flex items-center gap-3 px-4 py-3 hover:bg-muted/60", r.status === "open" && "bg-open-soft/50 shadow-[inset_-3px_0_0_var(--color-open)]")}
             >
+              {r.queueNo != null ? (
+                <div className="flex flex-col items-center gap-0.5">
+                  <span className="num text-sm font-semibold text-muted-foreground">{r.queueNo}</span>
+                  {onMove ? (
+                    <div className="flex flex-col">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-5"
+                        aria-label="تحريك لأعلى"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onMove(r.id, "up");
+                        }}
+                      >
+                        <ChevronUp className="size-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-5"
+                        aria-label="تحريك لأسفل"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onMove(r.id, "down");
+                        }}
+                      >
+                        <ChevronDown className="size-3.5" />
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className={cn("truncate font-medium", r.status === "cancelled" && "text-muted-foreground line-through")}>{r.patientName}</span>

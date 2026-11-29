@@ -593,6 +593,7 @@ export type Database = {
           doctor_id: string
           id: string
           patient_id: string
+          queue_position: number
           status: Database["public"]["Enums"]["visit_status"]
           treatment_plan_id: string | null
           visit_date: string
@@ -614,6 +615,7 @@ export type Database = {
           doctor_id: string
           id?: string
           patient_id: string
+          queue_position?: number
           status?: Database["public"]["Enums"]["visit_status"]
           treatment_plan_id?: string | null
           visit_date: string
@@ -635,6 +637,7 @@ export type Database = {
           doctor_id?: string
           id?: string
           patient_id?: string
+          queue_position?: number
           status?: Database["public"]["Enums"]["visit_status"]
           treatment_plan_id?: string | null
           visit_date?: string
@@ -858,27 +861,165 @@ export type Database = {
       }
       add_visit_service: {
         Args: { p_price: number; p_service_id: string; p_visit_id: string }
-        Returns: Database["public"]["Tables"]["visits"]["Row"]
+        Returns: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          clinic_id: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          created_by: string | null
+          currency: Database["public"]["Enums"]["currency_code"]
+          discount_amount: number
+          discount_by: string | null
+          doctor_id: string
+          id: string
+          patient_id: string
+          queue_position: number
+          status: Database["public"]["Enums"]["visit_status"]
+          treatment_plan_id: string | null
+          visit_date: string
+          visit_no: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "visits"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       cancel_payment: {
         Args: { p_payment_id: string; p_reason: string }
-        Returns: { patient_id: string; visit_id: string }[]
+        Returns: {
+          patient_id: string
+          visit_id: string
+        }[]
       }
       cancel_visit: {
         Args: { p_reason: string; p_visit_id: string }
-        Returns: Database["public"]["Tables"]["visits"]["Row"]
+        Returns: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          clinic_id: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          created_by: string | null
+          currency: Database["public"]["Enums"]["currency_code"]
+          discount_amount: number
+          discount_by: string | null
+          doctor_id: string
+          id: string
+          patient_id: string
+          queue_position: number
+          status: Database["public"]["Enums"]["visit_status"]
+          treatment_plan_id: string | null
+          visit_date: string
+          visit_no: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "visits"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       cancel_visit_service: {
         Args: { p_reason: string; p_row_id: string; p_visit_id: string }
-        Returns: Database["public"]["Tables"]["visits"]["Row"]
+        Returns: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          clinic_id: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          created_by: string | null
+          currency: Database["public"]["Enums"]["currency_code"]
+          discount_amount: number
+          discount_by: string | null
+          doctor_id: string
+          id: string
+          patient_id: string
+          queue_position: number
+          status: Database["public"]["Enums"]["visit_status"]
+          treatment_plan_id: string | null
+          visit_date: string
+          visit_no: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "visits"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       check_in_visit: {
         Args: { p_visit_id: string }
-        Returns: Database["public"]["Tables"]["visits"]["Row"]
+        Returns: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          clinic_id: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          created_by: string | null
+          currency: Database["public"]["Enums"]["currency_code"]
+          discount_amount: number
+          discount_by: string | null
+          doctor_id: string
+          id: string
+          patient_id: string
+          queue_position: number
+          status: Database["public"]["Enums"]["visit_status"]
+          treatment_plan_id: string | null
+          visit_date: string
+          visit_no: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "visits"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       close_visit: {
         Args: { p_visit_id: string }
-        Returns: Database["public"]["Tables"]["visits"]["Row"]
+        Returns: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          clinic_id: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          created_by: string | null
+          currency: Database["public"]["Enums"]["currency_code"]
+          discount_amount: number
+          discount_by: string | null
+          doctor_id: string
+          id: string
+          patient_id: string
+          queue_position: number
+          status: Database["public"]["Enums"]["visit_status"]
+          treatment_plan_id: string | null
+          visit_date: string
+          visit_no: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "visits"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       create_patient: {
         Args: {
@@ -890,15 +1031,64 @@ export type Database = {
           p_notes?: string
           p_phone?: string
         }
-        Returns: Database["public"]["Tables"]["patients"]["Row"]
+        Returns: {
+          area: string | null
+          birth_year: number | null
+          clinic_id: string
+          created_at: string
+          created_by: string | null
+          file_number: number
+          full_name: string
+          gender: Database["public"]["Enums"]["gender_type"]
+          id: string
+          notes: string | null
+          phone: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "patients"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       create_visit: {
         Args: { p_date: string; p_doctor_id: string; p_patient_id: string }
-        Returns: Database["public"]["Tables"]["visits"]["Row"]
+        Returns: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          clinic_id: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          created_by: string | null
+          currency: Database["public"]["Enums"]["currency_code"]
+          discount_amount: number
+          discount_by: string | null
+          doctor_id: string
+          id: string
+          patient_id: string
+          queue_position: number
+          status: Database["public"]["Enums"]["visit_status"]
+          treatment_plan_id: string | null
+          visit_date: string
+          visit_no: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "visits"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       daily_closing: { Args: { p_date: string }; Returns: Json }
       dashboard: { Args: { p_date: string }; Returns: Json }
       import_opening_balances: { Args: { p_rows: Json }; Returns: Json }
+      move_visit: {
+        Args: { p_direction: string; p_visit_id: string }
+        Returns: undefined
+      }
       patient_ledger: {
         Args: { p_patient_id: string }
         Returns: {
@@ -918,7 +1108,34 @@ export type Database = {
       set_entry_fee: { Args: { p_service_id: string }; Returns: undefined }
       set_visit_discount: {
         Args: { p_type: string; p_value: number; p_visit_id: string }
-        Returns: Database["public"]["Tables"]["visits"]["Row"]
+        Returns: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          clinic_id: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          created_by: string | null
+          currency: Database["public"]["Enums"]["currency_code"]
+          discount_amount: number
+          discount_by: string | null
+          doctor_id: string
+          id: string
+          patient_id: string
+          queue_position: number
+          status: Database["public"]["Enums"]["visit_status"]
+          treatment_plan_id: string | null
+          visit_date: string
+          visit_no: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "visits"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       update_patient: {
         Args: {
@@ -931,11 +1148,56 @@ export type Database = {
           p_patient_id: string
           p_phone?: string
         }
-        Returns: Database["public"]["Tables"]["patients"]["Row"]
+        Returns: {
+          area: string | null
+          birth_year: number | null
+          clinic_id: string
+          created_at: string
+          created_by: string | null
+          file_number: number
+          full_name: string
+          gender: Database["public"]["Enums"]["gender_type"]
+          id: string
+          notes: string | null
+          phone: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "patients"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       update_visit_service_price: {
         Args: { p_price: number; p_row_id: string; p_visit_id: string }
-        Returns: Database["public"]["Tables"]["visits"]["Row"]
+        Returns: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          clinic_id: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          created_by: string | null
+          currency: Database["public"]["Enums"]["currency_code"]
+          discount_amount: number
+          discount_by: string | null
+          doctor_id: string
+          id: string
+          patient_id: string
+          queue_position: number
+          status: Database["public"]["Enums"]["visit_status"]
+          treatment_plan_id: string | null
+          visit_date: string
+          visit_no: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "visits"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
     }
     Enums: {
@@ -952,21 +1214,132 @@ export type Database = {
   }
 }
 
-type DefaultSchema = Database["public"]
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
 
 export type Tables<
-  TableName extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"]),
-> = (DefaultSchema["Tables"] & DefaultSchema["Views"])[TableName] extends {
-  Row: infer R
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
 }
-  ? R
-  : never
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
 
-export type TablesInsert<TableName extends keyof DefaultSchema["Tables"]> =
-  DefaultSchema["Tables"][TableName] extends { Insert: infer I } ? I : never
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
 
-export type TablesUpdate<TableName extends keyof DefaultSchema["Tables"]> =
-  DefaultSchema["Tables"][TableName] extends { Update: infer U } ? U : never
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
 
-export type Enums<EnumName extends keyof DefaultSchema["Enums"]> =
-  DefaultSchema["Enums"][EnumName]
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      balance_source: ["manual", "import"],
+      currency_code: ["YER", "SAR", "USD"],
+      gender_type: ["male", "female"],
+      payment_kind: ["visit_payment", "settlement"],
+      user_role: ["admin", "receptionist"],
+      visit_status: ["scheduled", "open", "completed", "cancelled"],
+    },
+  },
+} as const
