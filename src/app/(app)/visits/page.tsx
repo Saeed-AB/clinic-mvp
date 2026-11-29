@@ -51,7 +51,7 @@ function VisitsView() {
     const t = setTimeout(() => {
       const v = toLatinDigits(term).trim();
       if (v !== q) setParam("q", v);
-    }, 300);
+    }, 800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [term]);
