@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Copy, KeyRound, Plus } from "lucide-react";
+import { Building2, Copy, KeyRound, LogOut, Plus } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -47,7 +47,7 @@ export default function PlatformPage() {
   return (
     <ClinicsDashboard
       secret={secret}
-      onInvalidSecret={() => {
+      onLogout={() => {
         sessionStorage.removeItem(SECRET_KEY);
         setSecret(null);
       }}
@@ -105,7 +105,7 @@ function SecretGate({ onVerified }: { onVerified: (secret: string) => void }) {
   );
 }
 
-function ClinicsDashboard({ secret, onInvalidSecret }: { secret: string; onInvalidSecret: () => void }) {
+function ClinicsDashboard({ secret, onLogout }: { secret: string; onLogout: () => void }) {
   const [clinics, setClinics] = useState<Clinic[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -120,12 +120,12 @@ function ClinicsDashboard({ secret, onInvalidSecret }: { secret: string; onInval
       setClinics(data);
     } catch (err) {
       if ((err as { status?: number }).status === 403) {
-        onInvalidSecret();
+        onLogout();
         return;
       }
       setError(err instanceof Error ? err.message : "تعذّر التحميل");
     }
-  }, [secret, onInvalidSecret]);
+  }, [secret, onLogout]);
 
   useEffect(() => {
     load();
@@ -137,9 +137,14 @@ function ClinicsDashboard({ secret, onInvalidSecret }: { secret: string; onInval
         title="العملاء"
         description="عيادات المنصة — إنشاء عيادة جديدة وإدارة حساباتها"
         actions={
-          <Button onClick={() => setAddOpen(true)}>
-            <Plus /> إضافة عميل
-          </Button>
+          <>
+            <Button onClick={() => setAddOpen(true)}>
+              <Plus /> إضافة عميل
+            </Button>
+            <Button variant="outline" onClick={onLogout}>
+              <LogOut /> تسجيل خروج
+            </Button>
+          </>
         }
       />
 
@@ -277,8 +282,8 @@ function AddClientDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
+      <DialogContent busy={busy}>
         <form onSubmit={onSubmit} noValidate>
           <DialogHeader>
             <DialogTitle>إضافة عميل</DialogTitle>
@@ -301,7 +306,7 @@ function AddClientDialog({
             </Field>
           </div>
           <DialogFooter className="mt-4">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
               تراجع
             </Button>
             <Button type="submit" loading={busy}>

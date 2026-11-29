@@ -51,8 +51,8 @@ export function CancelWithReasonDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
+      <DialogContent busy={busy}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description ?? 'لا يوجد حذف نهائي. العملية الملغاة تبقى ظاهرة بعلامة "ملغاة" مع السبب.'}</DialogDescription>
@@ -71,7 +71,7 @@ export function CancelWithReasonDialog({
           />
         </Field>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
             تراجع
           </Button>
           <Button variant="destructive" loading={busy} onClick={submit}>
@@ -106,8 +106,8 @@ export function ConfirmDialog({
     if (open) setError(null);
   }, [open]);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
+      <DialogContent busy={busy}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : <DialogDescription className="sr-only">{title}</DialogDescription>}
@@ -118,7 +118,7 @@ export function ConfirmDialog({
           </p>
         ) : null}
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
             تراجع
           </Button>
           <Button

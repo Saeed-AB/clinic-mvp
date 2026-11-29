@@ -295,8 +295,8 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
         </TableBody>
       </Table>
 
-      <Sheet open={editing !== null} onOpenChange={(v) => !v && setEditing(null)}>
-        <SheetContent>
+      <Sheet open={editing !== null} onOpenChange={(v) => !v && !busy && setEditing(null)}>
+        <SheetContent busy={busy}>
           <SheetHeader>
             <SheetTitle>{isNew ? addLabel : `تعديل: ${editing && editing !== "new" ? editing.name : ""}`}</SheetTitle>
             <SheetDescription className="sr-only">نموذج إضافة أو تعديل</SheetDescription>

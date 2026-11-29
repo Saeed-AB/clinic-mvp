@@ -215,6 +215,7 @@ function OpeningBalanceDialog({
     <Dialog
       open={open}
       onOpenChange={(v) => {
+        if (busy) return;
         onOpenChange(v);
         if (!v) {
           setAmount("");
@@ -223,7 +224,7 @@ function OpeningBalanceDialog({
         }
       }}
     >
-      <DialogContent>
+      <DialogContent busy={busy}>
         <DialogHeader>
           <DialogTitle>إضافة رصيد افتتاحي</DialogTitle>
           <DialogDescription>دين قديم من الدفتر يُضاف على رصيد المريض.</DialogDescription>
@@ -237,7 +238,7 @@ function OpeningBalanceDialog({
           </Field>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
             تراجع
           </Button>
           <Button

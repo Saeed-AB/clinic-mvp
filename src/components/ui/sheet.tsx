@@ -20,8 +20,19 @@ export function SheetOverlay({ className, ...props }: ComponentProps<typeof Dial
   );
 }
 
-/** نافذة جانبية تنفتح من جهة البداية (يمين في العربية)، وبعرض كامل على الجوال */
-export function SheetContent({ className, children, ...props }: ComponentProps<typeof DialogPrimitive.Content>) {
+/**
+ * نافذة جانبية تنفتح من جهة البداية (يمين في العربية)، وبعرض كامل على الجوال.
+ * busy=true يمنع إغلاقها (Escape، النقر خارجها، زر الإغلاق) أثناء طلب قيد التنفيذ.
+ */
+export function SheetContent({
+  className,
+  children,
+  busy = false,
+  onEscapeKeyDown,
+  onPointerDownOutside,
+  onInteractOutside,
+  ...props
+}: ComponentProps<typeof DialogPrimitive.Content> & { busy?: boolean }) {
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -32,12 +43,29 @@ export function SheetContent({ className, children, ...props }: ComponentProps<t
           "anim-sheet fixed inset-y-0 start-0 z-50 flex w-full flex-col bg-surface shadow-2xl outline-none sm:max-w-lg sm:border-e sm:border-border",
           className,
         )}
+        onEscapeKeyDown={(e) => {
+          if (busy) e.preventDefault();
+          onEscapeKeyDown?.(e);
+        }}
+        onPointerDownOutside={(e) => {
+          if (busy) e.preventDefault();
+          onPointerDownOutside?.(e);
+        }}
+        onInteractOutside={(e) => {
+          if (busy) e.preventDefault();
+          onInteractOutside?.(e);
+        }}
         {...props}
       >
         {children}
         <DialogPrimitive.Close
           data-slot="sheet-close"
-          className="absolute end-3 top-4 rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+          disabled={busy}
+          aria-disabled={busy}
+          className={cn(
+            "absolute end-3 top-4 rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground",
+            busy && "pointer-events-none opacity-40",
+          )}
           aria-label="إغلاق"
         >
           <X className="size-5" />

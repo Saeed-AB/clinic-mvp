@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { BalanceBadge } from "@/components/shared/badges";
 import { DateField } from "@/components/shared/date-field";
 import { Money } from "@/components/shared/money";
@@ -61,6 +62,7 @@ export function VisitDrawer() {
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [guard, setGuard] = useState(false);
+  const [loadingPatient, setLoadingPatient] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const today = todayAden();
@@ -93,7 +95,12 @@ export function VisitDrawer() {
       setLines(entry ? [{ key: newKey(), serviceId: entry.id, name: entry.name, price: String(entry.defaultPrice) }] : []);
     });
     if (payload.patientId) {
-      patientsService.get(payload.patientId).then(setPatient).catch((e) => setServerError(errorMessage(e)));
+      setLoadingPatient(true);
+      patientsService
+        .get(payload.patientId)
+        .then(setPatient)
+        .catch((e) => setServerError(errorMessage(e)))
+        .finally(() => setLoadingPatient(false));
     } else {
       setTimeout(() => searchRef.current?.focus(), 50);
     }
@@ -185,6 +192,7 @@ export function VisitDrawer() {
 
   function requestClose(v: boolean) {
     if (v) return;
+    if (saving) return;
     if (dirty) setGuard(true);
     else close();
   }
@@ -192,7 +200,7 @@ export function VisitDrawer() {
   return (
     <>
       <Sheet open={isOpen} onOpenChange={requestClose}>
-        <SheetContent>
+        <SheetContent busy={saving}>
         <SheetHeader>
           <SheetTitle>زيارة جديدة</SheetTitle>
           <SheetDescription>تسجيل حضور مريض أو جدولة زيارة</SheetDescription>
@@ -210,7 +218,9 @@ export function VisitDrawer() {
             <h3 id="v-patient" className="text-sm font-semibold">
               1. المريض <span className="text-debt">*</span>
             </h3>
-            {patient ? (
+            {loadingPatient ? (
+              <Skeleton className="h-16 w-full" />
+            ) : patient ? (
               <div className="rounded-lg border border-border bg-muted/40 p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -450,7 +460,7 @@ export function VisitDrawer() {
                 <Money value={total} currency={currency} />
               </p>
             </div>
-            <Button size="lg" loading={saving} onClick={save}>
+            <Button size="lg" loading={saving} disabled={loadingPatient} onClick={save}>
               {isToday ? "تسجيل الحضور" : "جدولة الزيارة"}
             </Button>
           </div>

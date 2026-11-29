@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Money } from "@/components/shared/money";
 import { errorMessage } from "@/lib/api/client";
@@ -127,6 +128,7 @@ export function PatientDrawer() {
 
   function requestClose(v: boolean) {
     if (v) return;
+    if (isSubmitting) return;
     if (isDirty && !saved) setGuard(true);
     else close();
   }
@@ -136,13 +138,25 @@ export function PatientDrawer() {
   return (
     <>
       <Sheet open={isOpen} onOpenChange={requestClose}>
-        <SheetContent>
+        <SheetContent busy={isSubmitting}>
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>{editId ? editing?.name : "الحقول المطلوبة: الاسم الرباعي والجنس فقط"}</SheetDescription>
         </SheetHeader>
         <SheetBody>
-        {saved ? (
+        {loadingEdit ? (
+          <div className="space-y-4" aria-busy="true" aria-label="جاري التحميل">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <div className="grid grid-cols-2 gap-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-20 w-full" />
+          </div>
+        ) : saved ? (
           <div className="flex flex-col items-center py-6 text-center">
             <div className="mb-4 rounded-full bg-settled-soft p-3 text-settled">
               <Check className="size-7" />

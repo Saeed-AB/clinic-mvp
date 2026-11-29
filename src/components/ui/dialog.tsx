@@ -20,12 +20,17 @@ export function DialogOverlay({ className, ...props }: ComponentProps<typeof Dia
   );
 }
 
+/** busy=true يمنع إغلاق الحوار (Escape، النقر خارجه، زر الإغلاق) أثناء طلب قيد التنفيذ. */
 export function DialogContent({
   className,
   children,
   showClose = true,
+  busy = false,
+  onEscapeKeyDown,
+  onPointerDownOutside,
+  onInteractOutside,
   ...props
-}: ComponentProps<typeof DialogPrimitive.Content> & { showClose?: boolean }) {
+}: ComponentProps<typeof DialogPrimitive.Content> & { showClose?: boolean; busy?: boolean }) {
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -36,13 +41,27 @@ export function DialogContent({
           "anim-dialog fixed top-1/2 left-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl bg-surface p-5 shadow-2xl outline-none",
           className,
         )}
+        onEscapeKeyDown={(e) => {
+          if (busy) e.preventDefault();
+          onEscapeKeyDown?.(e);
+        }}
+        onPointerDownOutside={(e) => {
+          if (busy) e.preventDefault();
+          onPointerDownOutside?.(e);
+        }}
+        onInteractOutside={(e) => {
+          if (busy) e.preventDefault();
+          onInteractOutside?.(e);
+        }}
         {...props}
       >
         {children}
         {showClose ? (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute end-3 top-3 rounded-lg p-2 text-muted-foreground hover:bg-muted"
+            disabled={busy}
+            aria-disabled={busy}
+            className={cn("absolute end-3 top-3 rounded-lg p-2 text-muted-foreground hover:bg-muted", busy && "pointer-events-none opacity-40")}
             aria-label="إغلاق"
           >
             <X className="size-4" />

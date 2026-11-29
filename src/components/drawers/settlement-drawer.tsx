@@ -98,11 +98,12 @@ export function SettlementDrawer() {
         open={isOpen}
         onOpenChange={(v) => {
           if (v) return;
+          if (saving) return;
           if (dirty) setGuard(true);
           else close();
         }}
       >
-        <SheetContent>
+        <SheetContent busy={saving}>
         <SheetHeader>
           <SheetTitle>تسجيل سداد</SheetTitle>
           <SheetDescription>سداد على الرصيد العام للمريض</SheetDescription>
