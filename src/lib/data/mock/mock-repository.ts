@@ -453,6 +453,12 @@ export class MockRepository implements Repository {
       this.audit(actor, "create", "patient", patient.id, null, patient);
     } else throw new AppError("VALIDATION", "اختر المريض أو أضف مريضًا جديدًا");
 
+    if (
+      this.db.visits.some((v) => v.patientId === patient.id && v.doctorId === doctor.id && v.date === input.date && v.status !== "cancelled")
+    ) {
+      throw new AppError("VALIDATION", "هذا المريض مسجّل بالفعل عند هذا الطبيب في نفس اليوم");
+    }
+
     const isToday = input.date === today;
     const now = nowIso();
     const v: Visit = {
