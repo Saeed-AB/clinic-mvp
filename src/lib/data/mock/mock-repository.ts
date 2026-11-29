@@ -563,6 +563,24 @@ export class MockRepository implements Repository {
     this.db.visitQueuePositions[neighbor.id] = vPos;
   }
 
+  async reorderVisit(_actor: Actor, visitId: string, prevVisitId: string | null, nextVisitId: string | null) {
+    const v = this.findVisit(visitId);
+    if (v.status !== "scheduled" && v.status !== "open") {
+      throw new AppError("VALIDATION", "لا يمكن إعادة ترتيب زيارة مكتملة أو ملغاة");
+    }
+    const posOf = (id: string) => {
+      const sibling = this.db.visits.find(
+        (x) => x.id === id && x.doctorId === v.doctorId && x.date === v.date,
+      );
+      if (!sibling) throw new AppError("VALIDATION", "زيارة مرجعية غير صحيحة");
+      return this.db.visitQueuePositions[sibling.id] ?? sibling.number;
+    };
+    const prevPos = prevVisitId ? posOf(prevVisitId) : null;
+    const nextPos = nextVisitId ? posOf(nextVisitId) : null;
+    const newPos = prevPos != null && nextPos != null ? (prevPos + nextPos) / 2 : prevPos != null ? prevPos + 1 : nextPos != null ? nextPos - 1 : 0;
+    this.db.visitQueuePositions[v.id] = newPos;
+  }
+
   async checkInVisit(actor: Actor, id: string) {
     const v = this.findVisit(id);
     if (v.status !== "scheduled") throw new AppError("CONFLICT", "تسجيل الحضور للزيارات المجدولة فقط");

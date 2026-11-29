@@ -21,4 +21,6 @@ export const visitsService = {
   cancelPayment: (paymentId: string, reason: string) =>
     post<{ patientId: string; visitId: string | null }>(`/payments/${paymentId}/cancel`, { reason }),
   move: (id: string, direction: "up" | "down") => post<void>(`/visits/${id}/move`, { direction }),
+  reorder: (id: string, prevVisitId: string | null, nextVisitId: string | null) =>
+    post<void>(`/visits/${id}/reorder`, { prevVisitId, nextVisitId }),
 };

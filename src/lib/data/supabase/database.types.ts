@@ -1105,6 +1105,14 @@ export type Database = {
           visit_id: string
         }[]
       }
+      reorder_visit: {
+        Args: {
+          p_next_visit_id: string
+          p_prev_visit_id: string
+          p_visit_id: string
+        }
+        Returns: undefined
+      }
       set_entry_fee: { Args: { p_service_id: string }; Returns: undefined }
       set_visit_discount: {
         Args: { p_type: string; p_value: number; p_visit_id: string }

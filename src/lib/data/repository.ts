@@ -139,6 +139,8 @@ export interface Repository {
   addVisitPayment(actor: Actor, visitId: string, input: PaymentInput): Promise<VisitDetails>;
   cancelPayment(actor: Actor, paymentId: string, reason: string): Promise<{ patientId: string; visitId: string | null }>;
   moveVisit(actor: Actor, visitId: string, direction: "up" | "down"): Promise<void>;
+  /** إعادة ترتيب الدور بالسحب والإفلات: وضع الزيارة بين زيارتين محددتين (أي منهما قد تكون null لحافة القائمة) */
+  reorderVisit(actor: Actor, visitId: string, prevVisitId: string | null, nextVisitId: string | null): Promise<void>;
 
   listDebtors(
     filter: DebtorFilter,

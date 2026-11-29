@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronUp, GripVertical } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState, type DragEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableHeader, TableRow, Td, Th } from "@/components/ui/table";
 import type { Currency, VisitRow } from "@/lib/types";
@@ -17,6 +18,7 @@ export function VisitsTable({
   compact,
   onRowClick,
   onMove,
+  onReorder,
 }: {
   rows: VisitRow[];
   currency?: Currency;
@@ -25,9 +27,47 @@ export function VisitsTable({
   onRowClick?: (id: string) => void;
   /** عند تمريرها تظهر أزرار تحريك الدور لأعلى/لأسفل (تُعرض فقط عند تصفية طبيب واحد) */
   onMove?: (id: string, direction: "up" | "down") => void;
+  /** عند تمريرها يمكن سحب صف الدور وإفلاته في أي مكان، لتحريكه عدة مراتب دفعة واحدة */
+  onReorder?: (id: string, prevId: string | null, nextId: string | null) => void;
 }) {
   const router = useRouter();
   const go = (id: string) => (onRowClick ? onRowClick(id) : router.push(`/visits/${id}`));
+
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const [overPos, setOverPos] = useState<"before" | "after" | null>(null);
+
+  const reorderable = rows.filter((r) => r.queueNo != null);
+
+  function resetDrag() {
+    setDragId(null);
+    setOverId(null);
+    setOverPos(null);
+  }
+
+  function handleDragOver(e: DragEvent<HTMLTableRowElement>, id: string) {
+    if (!dragId) return;
+    e.preventDefault();
+    const rect = e.currentTarget.getBoundingClientRect();
+    setOverId(id);
+    setOverPos(e.clientY - rect.top > rect.height / 2 ? "after" : "before");
+  }
+
+  function handleDrop(e: DragEvent<HTMLTableRowElement>, id: string) {
+    e.preventDefault();
+    const dragged = dragId;
+    const pos = overPos;
+    resetDrag();
+    if (!dragged || !onReorder || dragged === id) return;
+    const order = reorderable.filter((r) => r.id !== dragged).map((r) => r.id);
+    const targetIdx = order.indexOf(id);
+    if (targetIdx === -1) return;
+    const insertIdx = pos === "after" ? targetIdx + 1 : targetIdx;
+    const prevId = insertIdx > 0 ? order[insertIdx - 1] : null;
+    const nextId = insertIdx < order.length ? order[insertIdx] : null;
+    onReorder(dragged, prevId, nextId);
+  }
+
   return (
     <>
       <div className="hidden md:block">
@@ -54,15 +94,37 @@ export function VisitsTable({
               <TableRow
                 key={r.id}
                 onClick={() => go(r.id)}
+                onDragOver={onReorder && r.queueNo != null ? (e) => handleDragOver(e, r.id) : undefined}
+                onDrop={onReorder && r.queueNo != null ? (e) => handleDrop(e, r.id) : undefined}
+                onDragEnd={resetDrag}
                 className={cn(
                   "cursor-pointer transition-colors hover:bg-muted/60",
                   r.status === "open" && "bg-open-soft/50 shadow-[inset_-3px_0_0_var(--color-open)]",
                   r.status === "cancelled" && "text-muted-foreground",
+                  dragId === r.id && "opacity-40",
+                  overId === r.id && overPos === "before" && "shadow-[inset_0_2px_0_0_var(--color-primary)]",
+                  overId === r.id && overPos === "after" && "shadow-[inset_0_-2px_0_0_var(--color-primary)]",
                 )}
               >
                 <Td>
                   {r.queueNo != null ? (
                     <div className="flex items-center gap-1">
+                      {onReorder ? (
+                        <span
+                          draggable
+                          onDragStart={(e) => {
+                            e.stopPropagation();
+                            e.dataTransfer.effectAllowed = "move";
+                            e.dataTransfer.setData("text/plain", r.id);
+                            setDragId(r.id);
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                          className="cursor-grab text-muted-foreground active:cursor-grabbing"
+                          aria-label="اسحب لتغيير الترتيب"
+                        >
+                          <GripVertical className="size-4" />
+                        </span>
+                      ) : null}
                       <Num value={String(r.queueNo)} className="w-4 text-center font-medium text-muted-foreground" />
                       {onMove ? (
                         <div className="flex flex-col">

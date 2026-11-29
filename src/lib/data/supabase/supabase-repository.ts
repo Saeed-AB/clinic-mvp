@@ -633,6 +633,12 @@ export class SupabaseRepository implements Repository {
     assertNoError(await this.db.rpc("move_visit", { p_visit_id: visitId, p_direction: direction }));
   }
 
+  async reorderVisit(_actor: Actor, visitId: string, prevVisitId: string | null, nextVisitId: string | null) {
+    assertNoError(
+      await this.db.rpc("reorder_visit", { p_visit_id: visitId, p_prev_visit_id: prevVisitId, p_next_visit_id: nextVisitId }),
+    );
+  }
+
   async closeVisit(_actor: Actor, id: string) {
     assertNoError(await this.db.rpc("close_visit", { p_visit_id: id }));
     return this.details(id);

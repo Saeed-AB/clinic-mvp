@@ -68,11 +68,28 @@ function VisitsView() {
   const filtered = !!status || !!doctorId || !!q;
 
   // تحريك الدور يكون واضحًا فقط عند تصفية طبيب واحد (حتى تتطابق الصفوف المتجاورة في الجدول مع دور نفس الطبيب فعليًا)
-  // ولتاريخ اليوم أو القادم فقط.
+  // ولتاريخ اليوم أو القادم فقط. عندها تُرتَّب الصفوف نفسها حسب الدور لا الوقت، فيتطابق الترتيب الظاهر مع الأزرار/السحب.
   const canReorder = !!doctorId && !isPastDate;
+  const rows = data?.rows ?? [];
+  const displayRows = canReorder
+    ? [...rows].sort((a, b) => {
+        if (a.queueNo != null && b.queueNo != null) return a.queueNo - b.queueNo;
+        if (a.queueNo != null) return -1;
+        if (b.queueNo != null) return 1;
+        return a.time.localeCompare(b.time);
+      })
+    : rows;
   const move = async (id: string, direction: "up" | "down") => {
     try {
       await visitsService.move(id, direction);
+      reload();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+  const reorder = async (id: string, prevId: string | null, nextId: string | null) => {
+    try {
+      await visitsService.reorder(id, prevId, nextId);
       reload();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -156,10 +173,11 @@ function VisitsView() {
         ) : data && data.rows.length ? (
           <>
             <VisitsTable
-              rows={data.rows}
+              rows={displayRows}
               currency={currency}
               onRowClick={(id) => setParam("visit", id, false)}
               onMove={canReorder ? move : undefined}
+              onReorder={canReorder ? reorder : undefined}
             />
             <Pagination page={data.page} pageCount={data.pageCount} total={data.total} onChange={(p) => setParam("page", String(p), false)} />
           </>
