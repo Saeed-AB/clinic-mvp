@@ -46,3 +46,14 @@
   "إعادة ضبط التجربة" في الواجهة — لا قيمة حساسة فيها).
 - PLATFORM_ADMIN_SECRET (سرّي، لا NEXT_PUBLIC): مفتاح لوحة /platform الداخلية لإنشاء عيادات
   جديدة. لا يُعطى لأي عميل.
+
+## مراقبة الأخطاء (Sentry)
+- مشروع Sentry: saeed-beraia/clinic-mvp (منظمة saeed-beraia، https://saeed-beraia.sentry.io).
+- التهيئة في src/instrumentation-client.ts (المتصفح)، src/sentry.server.config.ts (Node)،
+  src/sentry.edge.config.ts (middleware/Edge)، مربوطة عبر src/instrumentation.ts.
+  src/app/error.tsx وsrc/app/global-error.tsx يرسلان الأخطاء بـ Sentry.captureException.
+- الـ DSN علني (ليس سرًا) ومكتوب مباشرة في ملفات التهيئة الثلاثة.
+- Session Replay وUser Feedback غير مفعّلة (بيانات مالية وشخصية للمرضى) — خطأ وأداء فقط،
+  ودائمًا dataCollection.userInfo: false (لا نرسل IP/هوية تلقائيًا).
+- SENTRY_AUTH_TOKEN (سرّي، اختياري): لرفع الـ source maps وقت البناء في next.config.mjs
+  (withSentryConfig). بدونه يستمر البناء لكن الستاك تريس يظهر بالكود المضغوط.
