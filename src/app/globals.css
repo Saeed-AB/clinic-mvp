@@ -116,8 +116,17 @@
 .anim-overlay[data-state="closed"] { animation: fade-out 150ms ease-in; }
 .anim-dialog[data-state="open"] { animation: dialog-in 180ms ease-out; }
 
+/* شريط التحميل العلوي (TopProgressBar) */
+@keyframes progress-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(400%); }
+}
+.anim-progress { animation: progress-sweep 1.1s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   .anim-sheet, .anim-overlay, .anim-dialog { animation: none !important; }
+  /* بلا حركة: شريط ثابت بعرض كامل بدل الشريط المتحرك، يبقى يوضح أن هناك تحميلًا */
+  .anim-progress { animation: none !important; width: 100% !important; transform: none !important; }
 }
 
 /* ———— الطباعة ———— */

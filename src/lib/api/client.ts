@@ -1,4 +1,5 @@
 import axios, { AxiosError } from "axios";
+import { useRequestProgress } from "@/stores/request-progress";
 
 export class ApiError extends Error {
   constructor(
@@ -17,9 +18,25 @@ export const api = axios.create({
   timeout: 20000,
 });
 
+// شريط التحميل العلوي: يظهر أثناء أي طلب GET جارٍ حتى لا تبدو الشاشة متجمدة بلا تغيير،
+// وأهم مكان له هو فتح أي Sheet وتحميل بياناته. نحسب فقط GET لأن الكتابة لها مؤشراتها
+// الخاصة (busy على الأزرار والـ Sheet نفسه).
+function isGet(method?: string) {
+  return (method ?? "get").toLowerCase() === "get";
+}
+
+api.interceptors.request.use((config) => {
+  if (isGet(config.method)) useRequestProgress.getState().start();
+  return config;
+});
+
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    if (isGet(res.config.method)) useRequestProgress.getState().done();
+    return res;
+  },
   (error: AxiosError<{ error?: { code: string; message: string } }>) => {
+    if (isGet(error.config?.method)) useRequestProgress.getState().done();
     const status = error.response?.status;
     const body = error.response?.data?.error;
     if (status === 401 && typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
