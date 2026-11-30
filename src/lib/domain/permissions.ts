@@ -29,6 +29,7 @@ const ADMIN_ONLY: Action[] = [
   "visit.cancel",
   "openingBalance.add",
   "debtors.export",
+  "closing.view",
   "closing.anyDay",
   "settings.manage",
   "import.run",

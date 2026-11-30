@@ -34,7 +34,7 @@ const NAV = [
   { href: "/patients", label: "المرضى", icon: Users, admin: false },
   { href: "/visits", label: "الزيارات", icon: CalendarDays, admin: false },
   { href: "/debtors", label: "المدينون والسداد", icon: HandCoins, admin: false },
-  { href: "/daily-closing", label: "الإقفال اليومي", icon: ClipboardList, admin: false },
+  { href: "/daily-closing", label: "الإقفال اليومي", icon: ClipboardList, admin: true },
   { href: "/import", label: "استيراد الأرصدة", icon: FileSpreadsheet, admin: true },
   { href: "/settings", label: "الإعدادات", icon: Settings, admin: true },
 ];
