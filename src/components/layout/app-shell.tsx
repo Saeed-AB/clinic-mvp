@@ -19,6 +19,7 @@ import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { PatientDrawer } from "@/components/drawers/patient-drawer";
 import { SettlementDrawer } from "@/components/drawers/settlement-drawer";
+import { SettlementHistoryDrawer } from "@/components/drawers/settlement-history-drawer";
 import { VisitDrawer } from "@/components/drawers/visit-drawer";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABEL } from "@/lib/domain/permissions";
@@ -192,6 +193,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <VisitDrawer />
       <PatientDrawer />
       <SettlementDrawer />
+      <SettlementHistoryDrawer />
     </div>
   );
 }

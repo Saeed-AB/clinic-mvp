@@ -1,6 +1,6 @@
 import { get, patch, post } from "../api/client";
 import type { PatientFilter, PatientInput, PaymentInput } from "../data/repository";
-import type { LedgerEntry, PatientSummary } from "../types";
+import type { LedgerEntry, PatientSummary, PaymentView } from "../types";
 
 export const patientsService = {
   list: (filter: PatientFilter) =>
@@ -13,6 +13,7 @@ export const patientsService = {
   get: (id: string) => get<PatientSummary>(`/patients/${id}`),
   ledger: (id: string) => get<LedgerEntry[]>(`/patients/${id}/ledger`),
   settle: (id: string, input: PaymentInput) => post<PatientSummary>(`/patients/${id}/settlements`, input),
+  settlements: (id: string) => get<PaymentView[]>(`/patients/${id}/settlements`),
   addOpeningBalance: (id: string, input: { amount: number; note?: string | null }) =>
     post<PatientSummary>(`/patients/${id}/opening-balance`, input),
 };

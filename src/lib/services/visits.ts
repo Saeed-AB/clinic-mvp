@@ -1,6 +1,6 @@
 import { get, patch, post } from "../api/client";
 import type { PaymentInput, VisitInput } from "../data/repository";
-import type { VisitDetails, VisitRow, VisitStatus } from "../types";
+import type { PatientSummary, VisitDetails, VisitRow, VisitStatus } from "../types";
 
 export const visitsService = {
   list: (params: { date: string; status?: VisitStatus | ""; doctorId?: string; q?: string; page?: number }) =>
@@ -20,6 +20,7 @@ export const visitsService = {
   addPayment: (id: string, input: PaymentInput) => post<VisitDetails>(`/visits/${id}/payments`, input),
   cancelPayment: (paymentId: string, reason: string) =>
     post<{ patientId: string; visitId: string | null }>(`/payments/${paymentId}/cancel`, { reason }),
+  editSettlement: (paymentId: string, input: PaymentInput) => patch<PatientSummary>(`/payments/${paymentId}/settlement`, input),
   move: (id: string, direction: "up" | "down") => post<void>(`/visits/${id}/move`, { direction }),
   reorder: (id: string, prevVisitId: string | null, nextVisitId: string | null) =>
     post<void>(`/visits/${id}/reorder`, { prevVisitId, nextVisitId }),

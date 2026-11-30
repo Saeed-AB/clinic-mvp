@@ -507,6 +507,31 @@ export class SupabaseRepository implements Repository {
     return this.getPatient(patientId);
   }
 
+  async listSettlements(patientId: string): Promise<PaymentView[]> {
+    const { data, error } = await this.db
+      .from("payments")
+      .select("*")
+      .eq("patient_id", patientId)
+      .eq("kind", "settlement")
+      .order("created_at", { ascending: false });
+    if (error) throw toAppError(error);
+    const out: PaymentView[] = [];
+    for (const r of data ?? []) {
+      const p = mapPayment(r);
+      out.push({ ...p, methodName: await this.methodName(p.methodId), createdByName: await this.userName(p.createdBy) });
+    }
+    return out;
+  }
+
+  async editSettlement(_actor: Actor, paymentId: string, input: PaymentInput) {
+    const res = await this.db.rpc("edit_settlement_payment", {
+      p_payment_id: paymentId, p_amount: input.amount, p_method_id: input.methodId,
+      p_receipt_no: input.receiptNo ?? undefined, p_note: input.note ?? undefined,
+    });
+    const patientId = assertNoError(res) as unknown as string;
+    return this.getPatient(patientId);
+  }
+
   // ———— الزيارات ————
 
   async listVisits(filter: VisitFilter) {

@@ -23,6 +23,7 @@ import type {
   Patient,
   PatientSummary,
   Payment,
+  PaymentView,
   PublicUser,
   User,
   Visit,
@@ -429,6 +430,31 @@ export class MockRepository implements Repository {
     return this.getPatient(patientId);
   }
 
+  async listSettlements(patientId: string): Promise<PaymentView[]> {
+    this.findPatient(patientId);
+    return this.db.payments
+      .filter((p) => p.patientId === patientId && p.kind === "settlement")
+      .slice()
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+      .map((p) => ({ ...p, methodName: this.methodName(p.methodId), createdByName: this.userName(p.createdBy) }));
+  }
+
+  async editSettlement(actor: Actor, paymentId: string, input: PaymentInput) {
+    const p = this.db.payments.find((x) => x.id === paymentId);
+    if (!p) throw new AppError("NOT_FOUND", "الدفعة غير موجودة");
+    if (p.kind !== "settlement") throw new AppError("VALIDATION", "هذه العملية لدفعات السداد العام فقط");
+    if (p.cancelled) throw new AppError("CONFLICT", "لا يمكن تعديل دفعة ملغاة");
+    assertCan(actor, "settlement.edit");
+    this.validatePayment(input);
+    const before = { ...p };
+    p.amount = input.amount;
+    p.methodId = input.methodId;
+    p.receiptNo = cleanText(input.receiptNo);
+    p.note = cleanText(input.note);
+    this.audit(actor, "update", "payment", p.id, before, { ...p });
+    return this.getPatient(p.patientId);
+  }
+
   // ———— الزيارات ————
 
   async listVisits(filter: VisitFilter) {
@@ -690,7 +716,7 @@ export class MockRepository implements Repository {
     if (!p) throw new AppError("NOT_FOUND", "الدفعة غير موجودة");
     if (p.cancelled) throw new AppError("CONFLICT", "الدفعة ملغاة مسبقًا");
     const v = p.visitId ? this.findVisit(p.visitId) : null;
-    assertCan(actor, "payment.cancel", { visitStatus: v?.status });
+    assertCan(actor, "payment.cancel", { visitStatus: v?.status, isSettlement: !p.visitId });
     if (!reason?.trim()) throw new AppError("VALIDATION", "اذكر سبب الإلغاء");
     const before = { ...p };
     p.cancelled = true;

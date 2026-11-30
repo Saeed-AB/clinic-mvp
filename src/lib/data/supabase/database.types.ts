@@ -1084,6 +1084,16 @@ export type Database = {
       }
       daily_closing: { Args: { p_date: string }; Returns: Json }
       dashboard: { Args: { p_date: string }; Returns: Json }
+      edit_settlement_payment: {
+        Args: {
+          p_amount: number
+          p_method_id: string
+          p_note?: string
+          p_payment_id: string
+          p_receipt_no?: string
+        }
+        Returns: string
+      }
       import_opening_balances: { Args: { p_rows: Json }; Returns: Json }
       move_visit: {
         Args: { p_direction: string; p_visit_id: string }

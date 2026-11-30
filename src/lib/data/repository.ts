@@ -14,6 +14,7 @@ import type {
   LedgerEntry,
   PatientSummary,
   PaymentMethod,
+  PaymentView,
   PublicUser,
   Role,
   Service,
@@ -125,6 +126,10 @@ export interface Repository {
   getLedger(patientId: string): Promise<LedgerEntry[]>;
   addOpeningBalance(actor: Actor, patientId: string, input: { amount: number; note?: string | null }): Promise<PatientSummary>;
   addSettlement(actor: Actor, patientId: string, input: PaymentInput): Promise<PatientSummary>;
+  /** سجل دفعات السداد العام لمريض معيّن (غير مرتبطة بزيارة)، من الأحدث للأقدم */
+  listSettlements(patientId: string): Promise<PaymentView[]>;
+  /** تعديل دفعة سداد عام غير ملغاة (المبلغ/طريقة الدفع/السند/الملاحظة) */
+  editSettlement(actor: Actor, paymentId: string, input: PaymentInput): Promise<PatientSummary>;
 
   listVisits(
     filter: VisitFilter,

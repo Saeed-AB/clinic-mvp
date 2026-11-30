@@ -15,6 +15,7 @@ export type Action =
   | "visit.cancel"
   | "visit.reorder"
   | "payment.cancel"
+  | "settlement.edit"
   | "openingBalance.add"
   | "debtors.view"
   | "debtors.export"
@@ -38,6 +39,8 @@ const VISIT_SCOPED: Action[] = ["visit.editServices", "visit.discount", "visit.p
 
 export interface PermissionContext {
   visitStatus?: VisitStatus;
+  /** صحيح عند إلغاء دفعة سداد عام (غير مرتبطة بزيارة)؛ هذه لا تخضع لقيد حالة الزيارة */
+  isSettlement?: boolean;
 }
 
 export function can(role: Role | undefined | null, action: Action, ctx: PermissionContext = {}): boolean {
@@ -45,7 +48,7 @@ export function can(role: Role | undefined | null, action: Action, ctx: Permissi
   if (role === "admin") return true;
   if (ADMIN_ONLY.includes(action)) return false;
   if (VISIT_SCOPED.includes(action) && ctx.visitStatus === "completed") return false;
-  if (action === "payment.cancel" && ctx.visitStatus === undefined) return false;
+  if (action === "payment.cancel" && !ctx.isSettlement && ctx.visitStatus === undefined) return false;
   return true;
 }
 

@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 
-export type DrawerKind = "visit" | "patient" | "settlement" | null;
+export type DrawerKind = "visit" | "patient" | "settlement" | "settlementHistory" | null;
 
 export interface DrawerPayload {
   patientId?: string;

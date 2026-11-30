@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, HandCoins, Search } from "lucide-react";
+import { Download, HandCoins, History, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -193,7 +193,7 @@ function DebtorsView() {
                   <Th className="max-md:hidden">آخر زيارة</Th>
                   <Th className="max-md:hidden">آخر سداد</Th>
                   <Th>
-                    <span className="sr-only">{isDebt ? "سداد" : "الملف"}</span>
+                    <span className="sr-only">إجراءات</span>
                   </Th>
                 </TableRow>
               </TableHeader>
@@ -217,15 +217,26 @@ function DebtorsView() {
                     </Td>
                     <Td className="text-muted-foreground max-md:hidden">{r.lastPayment ? <Num value={formatShortDate(r.lastPayment)} /> : "لم يسدد"}</Td>
                     <Td className="text-end">
-                      {isDebt ? (
-                        <Button size="sm" variant="secondary" onClick={() => openDrawer("settlement", { patientId: r.patientId })}>
-                          <HandCoins /> سداد
+                      <span className="flex items-center justify-end gap-1.5">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="سجل الدفعات"
+                          title="سجل الدفعات"
+                          onClick={() => openDrawer("settlementHistory", { patientId: r.patientId })}
+                        >
+                          <History />
                         </Button>
-                      ) : (
-                        <Link href={`/patients/${r.patientId}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-                          عرض الملف
-                        </Link>
-                      )}
+                        {isDebt ? (
+                          <Button size="sm" variant="secondary" onClick={() => openDrawer("settlement", { patientId: r.patientId })}>
+                            <HandCoins /> سداد
+                          </Button>
+                        ) : (
+                          <Link href={`/patients/${r.patientId}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                            عرض الملف
+                          </Link>
+                        )}
+                      </span>
                     </Td>
                   </TableRow>
                 ))}
