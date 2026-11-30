@@ -7,6 +7,7 @@ import {
   HandCoins,
   Home,
   KeyRound,
+  Loader2,
   LogOut,
   Menu,
   Settings,
@@ -16,7 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { PatientDrawer } from "@/components/drawers/patient-drawer";
 import { SettlementDrawer } from "@/components/drawers/settlement-drawer";
@@ -29,6 +30,7 @@ import { authService } from "@/lib/services/auth";
 import { cn } from "@/lib/utils";
 import { useDrawers } from "@/stores/drawers";
 import { useLookups } from "@/stores/lookups";
+import { useRequestProgress } from "@/stores/request-progress";
 import { useSession } from "@/stores/session";
 
 const NAV = [
@@ -63,6 +65,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const openDrawer = useDrawers((s) => s.openDrawer);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  // توضيح فوري عند النقر على رابط في القائمة قبل اكتمال التنقّل (dynamic rendering
+  // يعني أن كل تنقّل يذهب فعليًا للسيرفر)، بدل أن تبدو الشاشة متجمدة بلا استجابة.
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const navProgressRef = useRef(false);
 
   useEffect(() => {
     authService
@@ -75,7 +81,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     loadLookups(version > 0);
   }, [loadLookups, version]);
 
-  useEffect(() => setMobileOpen(false), [pathname]);
+  useEffect(() => {
+    setMobileOpen(false);
+    setPendingHref(null);
+    if (navProgressRef.current) {
+      navProgressRef.current = false;
+      useRequestProgress.getState().done();
+    }
+  }, [pathname]);
 
   async function logout() {
     await authService.logout().catch(() => null);
@@ -94,12 +107,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           key={n.href}
           href={n.href}
           aria-current={isActive(n.href) ? "page" : undefined}
+          onClick={() => {
+            if (isActive(n.href)) return;
+            setPendingHref(n.href);
+            if (!navProgressRef.current) {
+              navProgressRef.current = true;
+              useRequestProgress.getState().start();
+            }
+          }}
           className={cn(
             "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors max-lg:h-11",
             isActive(n.href) ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
-          <n.icon className="size-[18px]" aria-hidden />
+          {pendingHref === n.href ? <Loader2 className="size-[18px] animate-spin" aria-hidden /> : <n.icon className="size-[18px]" aria-hidden />}
           {n.label}
         </Link>
       ))}
