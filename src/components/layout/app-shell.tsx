@@ -6,6 +6,7 @@ import {
   FileSpreadsheet,
   HandCoins,
   Home,
+  KeyRound,
   LogOut,
   Menu,
   Settings,
@@ -21,6 +22,7 @@ import { PatientDrawer } from "@/components/drawers/patient-drawer";
 import { SettlementDrawer } from "@/components/drawers/settlement-drawer";
 import { SettlementHistoryDrawer } from "@/components/drawers/settlement-history-drawer";
 import { VisitDrawer } from "@/components/drawers/visit-drawer";
+import { ChangePasswordDialog } from "@/components/shared/change-password-dialog";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABEL } from "@/lib/domain/permissions";
 import { authService } from "@/lib/services/auth";
@@ -60,6 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const version = useDrawers((s) => s.version);
   const openDrawer = useDrawers((s) => s.openDrawer);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
   useEffect(() => {
     authService
@@ -120,9 +123,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <p className="truncate text-sm font-medium">{user?.name ?? "…"}</p>
         <p className="text-xs text-muted-foreground">{user ? ROLE_LABEL[user.role] : ""}</p>
       </div>
-      <Button variant="ghost" size="icon" onClick={logout} aria-label="تسجيل الخروج" title="تسجيل الخروج">
-        <LogOut />
-      </Button>
+      <span className="flex items-center gap-1">
+        <Button variant="ghost" size="icon" onClick={() => setChangePasswordOpen(true)} aria-label="تغيير كلمة المرور" title="تغيير كلمة المرور">
+          <KeyRound />
+        </Button>
+        <Button variant="ghost" size="icon" onClick={logout} aria-label="تسجيل الخروج" title="تسجيل الخروج">
+          <LogOut />
+        </Button>
+      </span>
     </div>
   );
 
@@ -194,6 +202,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <PatientDrawer />
       <SettlementDrawer />
       <SettlementHistoryDrawer />
+      <ChangePasswordDialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen} />
     </div>
   );
 }

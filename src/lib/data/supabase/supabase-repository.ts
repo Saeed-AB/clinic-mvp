@@ -928,6 +928,20 @@ export class SupabaseRepository implements Repository {
     return { temporaryPassword };
   }
 
+  // يغيّر المستخدم كلمة مروره بنفسه عبر جلسته الخاصة (بدون مفتاح الخدمة): نتحقق من
+  // كلمة المرور الحالية بإعادة تسجيل الدخول بها، ثم نحدّث الجلسة نفسها بالجديدة.
+  async changeOwnPassword(actor: Actor, currentPassword: string, newPassword: string) {
+    const { data: profile } = await this.db.from("profiles").select("username").eq("id", actor.id).maybeSingle();
+    if (!profile) throw new AppError("NOT_FOUND", "المستخدم غير موجود");
+    const { error: verifyErr } = await this.db.auth.signInWithPassword({
+      email: usernameToEmail(profile.username),
+      password: currentPassword,
+    });
+    if (verifyErr) throw new AppError("UNAUTHORIZED", "كلمة المرور الحالية غير صحيحة");
+    const { error: updateErr } = await this.db.auth.updateUser({ password: newPassword });
+    if (updateErr) throw toAppError(updateErr);
+  }
+
   // ———— الاستيراد ————
 
   async validateImport(rows: ImportRow[]): Promise<ImportValidation> {

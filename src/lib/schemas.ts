@@ -80,6 +80,11 @@ export const loginSchema = z.object({
   username: z.string().trim().min(1, "اسم المستخدم مطلوب"),
   password: z.string().min(1, "كلمة المرور مطلوبة"),
 });
+/** تغيير المستخدم لكلمة مروره هو بنفسه، يتطلب كلمة المرور الحالية للتأكيد */
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "كلمة المرور الحالية مطلوبة"),
+  newPassword: z.string().min(6, "كلمة المرور الجديدة 6 أحرف على الأقل"),
+});
 
 export const clinicSchema = z.object({
   name: z.string().trim().min(1, "اسم العيادة مطلوب"),

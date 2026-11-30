@@ -162,6 +162,8 @@ export interface Repository {
   savePaymentMethod(actor: Actor, input: Partial<PaymentMethod> & { name: string }): Promise<PaymentMethod>;
   saveUser(actor: Actor, input: { id?: string; name: string; username: string; role: Role; active?: boolean; password?: string }): Promise<PublicUser>;
   resetPassword(actor: Actor, userId: string): Promise<{ temporaryPassword: string }>;
+  /** يغيّر المستخدم كلمة مروره بنفسه، بعد التحقق من كلمة المرور الحالية */
+  changeOwnPassword(actor: Actor, currentPassword: string, newPassword: string): Promise<void>;
 
   validateImport(rows: ImportRow[]): Promise<ImportValidation>;
   runImport(actor: Actor, rows: ImportRow[]): Promise<{ imported: number; total: number }>;

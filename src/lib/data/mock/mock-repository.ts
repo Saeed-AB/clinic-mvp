@@ -973,6 +973,14 @@ export class MockRepository implements Repository {
     return { temporaryPassword };
   }
 
+  async changeOwnPassword(actor: Actor, currentPassword: string, newPassword: string) {
+    const u = this.db.users.find((x) => x.id === actor.id);
+    if (!u) throw new AppError("NOT_FOUND", "المستخدم غير موجود");
+    if (u.password !== currentPassword) throw new AppError("UNAUTHORIZED", "كلمة المرور الحالية غير صحيحة");
+    u.password = newPassword;
+    this.audit(actor, "changePassword", "user", u.id, null, { username: u.username });
+  }
+
   // ———— الاستيراد ————
 
   async validateImport(rows: ImportRow[]): Promise<ImportValidation> {
