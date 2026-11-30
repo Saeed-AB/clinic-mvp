@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -222,9 +222,9 @@ function DebtorsView() {
                           <HandCoins /> سداد
                         </Button>
                       ) : (
-                        <Button size="sm" variant="outline" asChild>
-                          <Link href={`/patients/${r.patientId}`}>عرض الملف</Link>
-                        </Button>
+                        <Link href={`/patients/${r.patientId}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                          عرض الملف
+                        </Link>
                       )}
                     </Td>
                   </TableRow>
