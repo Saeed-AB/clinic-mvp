@@ -201,14 +201,6 @@ function mapPayment(r: Row<"payments">): Payment {
   };
 }
 
-/** نطاق اليوم بتوقيت عدن مُحوَّلًا لحدود UTC، لتصفية timestamptz بدقة */
-function adenDayRangeUtc(date: string): { gte: string; lt: string } {
-  const [y, m, d] = date.split("-").map(Number);
-  const startUtc = new Date(Date.UTC(y, m - 1, d, -3, 0, 0)); // 00:00 عدن = 21:00 اليوم السابق UTC
-  const endUtc = new Date(startUtc.getTime() + 86400000);
-  return { gte: startUtc.toISOString(), lt: endUtc.toISOString() };
-}
-
 export class SupabaseRepository implements Repository {
   constructor(private db: SupabaseClient<DB>) {}
 
@@ -548,9 +540,15 @@ export class SupabaseRepository implements Repository {
       rows = rows.filter((r) => String(r.fileNumber) === digits || r.patientName.includes(q));
     }
 
-    const { gte, lt } = adenDayRangeUtc(filter.date);
-    const { data: pays } = await this.db.from("payments").select("amount").eq("is_cancelled", false).gte("created_at", gte).lt("created_at", lt);
-    const collected = (pays ?? []).reduce((s, p) => s + p.amount, 0);
+    // محصّل اليوم هنا = دفعات زيارات اليوم المعروضة فقط (بنفس فلتر الطبيب/الحالة)، وليس كل دفعات
+    // العيادة في هذا التاريخ — سداد الديون العامة (settlement) له رقمه الخاص في الإقفال اليومي.
+    const dayVisitIds = (data ?? []).map((v) => v.id);
+    let collected = 0;
+    if (dayVisitIds.length) {
+      const { data: pays, error: payErr } = await this.db.from("payments").select("amount").eq("is_cancelled", false).in("visit_id", dayVisitIds);
+      if (payErr) throw toAppError(payErr);
+      collected = (pays ?? []).reduce((s, p) => s + p.amount, 0);
+    }
 
     const total = rows.length;
     const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));

@@ -472,8 +472,11 @@ export class MockRepository implements Repository {
         (r) => String(r.fileNumber) === digits || (digits.length >= 3 && patientPhone(r.patientId).includes(digits)) || r.patientName.includes(q),
       );
     }
+    // محصّل اليوم هنا = دفعات زيارات اليوم المعروضة فقط (بنفس فلتر الطبيب/الحالة)، وليس كل دفعات
+    // العيادة في هذا التاريخ — سداد الديون العامة (settlement) له رقمه الخاص في الإقفال اليومي.
+    const dayVisitIds = new Set(list.map((v) => v.id));
     const collected = this.db.payments
-      .filter((p) => !p.cancelled && adenDate(p.createdAt) === filter.date)
+      .filter((p) => !p.cancelled && p.visitId && dayVisitIds.has(p.visitId))
       .reduce((s, p) => s + p.amount, 0);
 
     const total = rows.length;
