@@ -2,7 +2,13 @@
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Duty } from "@/components/duty";
-import { panel } from "@/components/center-settings";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Field } from "@/components/ui/field";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetBody, SheetFooter } from "@/components/ui/sheet";
+import { Select, SelectTrigger, SelectValue, SelectItem, SelectContent } from "@/components/ui/select";
+import { Plus } from "lucide-react";
 import { useLookups } from "@/stores/lookups";
 import { todayAden } from "@/lib/domain/dates";
 import { days, doctorsFor, normalize, period, overlaps, type Slot } from "@/lib/domain/center";
@@ -21,10 +27,42 @@ export default function Schedules() {
     [doctor, setDoctor] = useState(""),
     [all, setAll] = useState(false),
     [busy, setBusy] = useState(false);
+  const [kind, setKind] = useState("weekly");
+  const [target, setTarget] = useState("");
+  const [open, setOpen] = useState(false);
+  const [when, setWhen] = useState(todayAden);
   if (!r) return <p>جارٍ تحميل الدوامات…</p>;
-  const units = r.clinics.filter((k) => k.is_active),
-    k = unit || units[0]?.id;
-  const docs = doctorsFor(r, k);
+  const units = r.clinics.filter((k) => k.is_active);
+  const byDoctor = ["weekly", "extra", "absent"].includes(kind);
+  const docs = r.doctors.filter(
+    (d) => d.is_active && units.some((u) => r.links.some((l) => l.doctor_id === d.id && l.clinic_id === u.id)),
+  );
+  const choices = units.filter((u) =>
+    byDoctor
+      ? r.links.some((l) => l.clinic_id === u.id && l.doctor_id === doctor)
+      : kind !== "hours" || !doctorsFor(r, u.id).length,
+  );
+  const k = choices.length === 1 ? choices[0].id : choices.find((u) => u.id === target)?.id;
+  const weekly = kind === "weekly" || kind === "hours";
+  const timed = weekly || kind === "extra";
+  function start(doc = "", clinic = "") {
+    setKind(doc ? "weekly" : clinic ? "hours" : docs.length ? "weekly" : "hours");
+    setDoctor(doc);
+    setTarget(clinic);
+    setAll(false);
+    setWhen(date);
+    setOpen(true);
+  }
+  const groups = units
+    .filter((u) => !unit || u.id === unit)
+    .map((u) => {
+      const people = doctorsFor(r, u.id);
+      const entries = (people.length ? people : [null]).filter((d) =>
+        normalize(u.name + " " + (d?.name ?? "")).includes(normalize(query)),
+      );
+      return { u, entries };
+    })
+    .filter((g) => g.entries.length);
   const label = (s: Slot) =>
     [r.clinics.find((c) => c.id === s.clinic_id)?.name ?? "المركز", r.doctors.find((d) => d.id === s.doctor_id)?.name]
       .filter(Boolean)
@@ -35,6 +73,7 @@ export default function Schedules() {
     try {
       await post("/center", payload);
       await load(true);
+      setOpen(false);
       toast.success("تم تحديث الدوامات");
     } catch (err) {
       toast.error(errorMessage(err));
@@ -44,10 +83,11 @@ export default function Schedules() {
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget),
-      kind = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ?? "weekly";
-    const weekly = kind === "weekly",
-      full = all || !["weekly", "extra"].includes(kind);
+    if (busy) return;
+    if (byDoctor && !doctor) return toast.error("اختر الطبيب");
+    if (kind !== "center" && !k) return toast.error("اختر العيادة");
+    const form = new FormData(e.currentTarget);
+    const full = all || !timed;
     const starts = full ? 0 : minutes(String(form.get("from"))),
       ends = full ? 1440 : minutes(String(form.get("to")));
     if (starts === ends) return toast.error("حدّد وقتين مختلفين أو اختر ٢٤ ساعة");
@@ -55,162 +95,260 @@ export default function Schedules() {
       weekday: Number(form.get("weekday")),
       starts,
       ends,
-      doctor_id: ["center", "closed"].includes(kind) ? null : doctor || null,
+      doctor_id: byDoctor ? doctor : null,
       clinic_id: kind === "center" ? null : k,
       kind: kind === "center" ? "closed" : kind,
-      day: date,
+      day: when,
       reason: form.get("reason"),
     };
     if (
+      byDoctor &&
       doctor &&
       r &&
       (weekly || kind === "extra") &&
       r.slots.some(
         (s) =>
-          s.doctor_id === doctor && overlaps(s, { ...values, weekday: weekly ? values.weekday : new Date(date).getUTCDay() }),
+          s.doctor_id === doctor && overlaps(s, { ...values, weekday: weekly ? values.weekday : new Date(when).getUTCDay() }),
       ) &&
       !confirm("يتداخل هذا الدوام مع فترة مسجلة للطبيب. حفظ رغم التداخل؟")
     )
       return;
     void save({ action: weekly ? "weekly" : "exception", values });
   }
-  function list(slots: Slot[], weekly: boolean) {
-    return slots.filter(match).map((s) => (
-      <div key={s.id} className="flex flex-wrap items-center gap-3 border-t py-2">
-        <strong>{weekly ? days[s.weekday!] : s.day}</strong>
-        {label(s)} <span>{s.kind === "closed" ? "مغلق" : s.kind === "absent" ? "غائب" : period(s)}</span>
-        {s.reason}
-        <button
-          className="ms-auto text-red-700"
-          disabled={busy}
-          onClick={() => confirm("إلغاء هذا الموعد؟") && save({ action: "cancel", weekly, id: s.id })}
-        >
-          إلغاء
-        </button>
-      </div>
-    ));
+  function cancel(s: Slot) {
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-debt"
+        disabled={busy}
+        onClick={() => confirm("إلغاء هذه الفترة؟") && save({ action: "cancel", weekly: s.weekday != null, id: s.id })}
+      >
+        إلغاء
+      </Button>
+    );
   }
+  const exceptions = r.exceptions.filter((e) => e.day! >= todayAden() && match(e));
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">الدوامات</h1>
-      <div className={panel}>
-        <div className="flex flex-wrap gap-3">
-          <input placeholder="ابحث بالطبيب أو العيادة" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <input
-            aria-label="التاريخ"
-            type="date"
-            value={date}
-            min={todayAden()}
-            onChange={(e) => setDate(e.target.value || todayAden())}
-          />
-          <select
-            aria-label="تصفية العيادات"
-            value={unit}
-            onChange={(e) => {
-              setUnit(e.target.value);
-              setDoctor("");
-            }}
-          >
-            <option value="">كل العيادات</option>
-            {units.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.name}
-              </option>
-            ))}
-          </select>
-        </div>
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">الدوامات</h1>
+        <Button disabled={!units.length} onClick={() => start()}>
+          <Plus />
+          إضافة دوام أو استثناء
+        </Button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Input placeholder="ابحث بالطبيب أو العيادة" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Input
+          aria-label="تاريخ العرض"
+          type="date"
+          min={todayAden()}
+          value={date}
+          onChange={(e) => setDate(e.target.value || todayAden())}
+        />
+        {units.length > 1 && (
+          <Select value={unit || "all"} onValueChange={(v) => setUnit(v === "all" ? "" : v)}>
+            <SelectTrigger aria-label="تصفية العيادات">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">كل العيادات</SelectItem>
+              {units.map((u) => (
+                <SelectItem key={u.id} value={u.id}>
+                  {u.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
       <Duty date={date} unit={unit} query={query} />
-      {k ? (
-        <section className={panel}>
-          <h2 className="font-bold">إضافة فترة أو استثناء</h2>
-          <form onSubmit={submit}>
-            <div className="flex flex-wrap gap-3">
-              <select
-                aria-label="القسم"
-                value={k}
-                onChange={(e) => {
-                  setUnit(e.target.value);
-                  setDoctor("");
-                }}
-              >
-                {units.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.name}
-                  </option>
-                ))}
-              </select>
-              <select aria-label="الطبيب" value={doctor} onChange={(e) => setDoctor(e.target.value)}>
-                <option value="">ساعات العيادة</option>
-                {docs.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-              <label>
-                <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
-                ٢٤ ساعة
-              </label>
-              {!all && (
+      <h2 className="font-bold text-lg">الجدول الأسبوعي</h2>
+      {!groups.length && <p>{units.length ? "لا توجد نتائج مطابقة" : "أضف عيادة من الإعدادات أولًا"}</p>}
+      {groups.map(({ u, entries }) => (
+        <Card key={u.id}>
+          <CardHeader title={u.name} description={u.description || undefined} />
+          <div className="divide-y">
+            {entries.map((doc) => {
+              const slots = r.slots
+                .filter((s) => s.clinic_id === u.id && s.doctor_id === (doc?.id ?? null))
+                .sort((a, b) => a.weekday! - b.weekday! || a.starts - b.starts);
+              return (
+                <section key={doc?.id ?? "hours"} className="space-y-2 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="font-semibold">
+                      {doc?.name ?? "ساعات القسم"} <span className="text-xs text-muted-foreground">{doc?.specialty}</span>
+                    </h3>
+                    <Button variant="outline" size="sm" onClick={() => start(doc?.id, u.id)}>
+                      <Plus />
+                      إضافة فترة
+                    </Button>
+                  </div>
+                  {!slots.length && <p className="text-muted-foreground text-sm">لم يُحدّد دوام بعد</p>}
+                  {slots.map((s) => (
+                    <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-1 text-sm">
+                      <span className="w-16">{days[s.weekday!]}</span>
+                      <bdi dir="ltr" className="flex-1">
+                        {period(s)}
+                      </bdi>
+                      {cancel(s)}
+                    </div>
+                  ))}
+                </section>
+              );
+            })}
+          </div>
+        </Card>
+      ))}
+      <Card>
+        <CardHeader title="الاستثناءات القادمة" />
+        {!exceptions.length && <p className="p-4 text-sm text-muted-foreground">لا توجد استثناءات</p>}
+        {exceptions.map((s) => (
+          <div key={s.id} className="flex flex-wrap items-center gap-3 border-t p-4 text-sm">
+            <strong>{s.day}</strong>
+            {label(s)} <span>{s.kind === "closed" ? "مغلق" : s.kind === "absent" ? "غائب" : period(s)}</span>
+            {s.reason}
+            {cancel(s)}
+          </div>
+        ))}
+      </Card>
+      <Sheet open={open} onOpenChange={(v) => !busy && setOpen(v)}>
+        <SheetContent busy={busy}>
+          <SheetHeader>
+            <SheetTitle>إضافة دوام أو استثناء</SheetTitle>
+            <SheetDescription>تُعرض الفترات بتوقيت عدن ولا تمنع تسجيل الزيارات.</SheetDescription>
+          </SheetHeader>
+          <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
+            <SheetBody className="space-y-5">
+              <Field label="نوع الدوام" htmlFor="kind">
+                <Select
+                  value={kind}
+                  onValueChange={(v) => {
+                    setKind(v);
+                    setAll(false);
+                  }}
+                >
+                  <SelectTrigger id="kind">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="weekly">دوام طبيب أسبوعي</SelectItem>
+                    <SelectItem value="extra">دوام طبيب إضافي</SelectItem>
+                    <SelectItem value="absent">غياب طبيب</SelectItem>
+                    {units.some((u) => !doctorsFor(r, u.id).length) && (
+                      <SelectItem value="hours">ساعات قسم بدون أطباء</SelectItem>
+                    )}
+                    <SelectItem value="closed">إغلاق عيادة</SelectItem>
+                    <SelectItem value="center">إغلاق المركز</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+              {byDoctor && (
+                <Field
+                  label="الطبيب"
+                  required
+                  htmlFor="physician"
+                  hint={!docs.length ? "اربط طبيبًا بعيادة فعالة من الإعدادات أولًا." : undefined}
+                >
+                  <Select
+                    value={doctor}
+                    onValueChange={(v) => {
+                      setDoctor(v);
+                      setTarget("");
+                    }}
+                  >
+                    <SelectTrigger id="physician">
+                      <SelectValue placeholder="اختر الطبيب" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {docs.map((d) => (
+                        <SelectItem value={d.id} key={d.id}>
+                          {d.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )}
+              {kind !== "center" && choices.length > 0 && (
+                <Field label="العيادة أو القسم" required htmlFor="target">
+                  <Select value={k ?? ""} disabled={choices.length === 1} onValueChange={setTarget}>
+                    <SelectTrigger id="target">
+                      <SelectValue placeholder="اختر العيادة" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {choices.map((u) => (
+                        <SelectItem key={u.id} value={u.id}>
+                          {u.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )}
+              {weekly ? (
+                <Field label="يوم الأسبوع" htmlFor="weekday">
+                  <Select name="weekday" defaultValue={String(new Date(date).getUTCDay())}>
+                    <SelectTrigger id="weekday">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {days.map((day, i) => (
+                        <SelectItem key={day} value={String(i)}>
+                          {day}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              ) : (
+                <Field label="تاريخ الاستثناء" htmlFor="when">
+                  <Input
+                    type="date"
+                    required
+                    min={todayAden()}
+                    id="when"
+                    value={when}
+                    onChange={(e) => setWhen(e.target.value)}
+                  />
+                </Field>
+              )}
+              {timed && (
                 <>
-                  <label>
-                    من
-                    <input required type="time" name="from" defaultValue="08:00" />
+                  <label className="flex items-center justify-between text-sm font-medium">
+                    دوام ٢٤ ساعة
+                    <Switch checked={all} onCheckedChange={setAll} />
                   </label>
-                  <label>
-                    إلى
-                    <input required type="time" name="to" defaultValue="14:00" />
-                  </label>
+                  {!all && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <Field label="من" htmlFor="from">
+                        <Input id="from" name="from" type="time" required defaultValue="08:00" />
+                      </Field>
+                      <Field label="إلى" htmlFor="to">
+                        <Input id="to" name="to" type="time" required defaultValue="14:00" />
+                      </Field>
+                    </div>
+                  )}
                 </>
               )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <select aria-label="يوم الأسبوع" name="weekday" defaultValue={new Date().getUTCDay()}>
-                {days.map((d, i) => (
-                  <option key={d} value={i}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-              <Button type="submit" disabled={busy} value="weekly">
-                إضافة للجدول الأسبوعي
+              {!weekly && (
+                <Field label="السبب (داخلي فقط)" htmlFor="reason">
+                  <Input id="reason" name="reason" maxLength={250} />
+                </Field>
+              )}
+            </SheetBody>
+            <SheetFooter>
+              <Button type="submit" disabled={kind !== "center" && !k} loading={busy}>
+                {weekly ? "حفظ الدوام" : "حفظ الاستثناء"}
               </Button>
-            </div>
-            <p className="border-t pt-4">استثناء بتاريخ {date} · توقيت عدن</p>
-            <div className="flex flex-wrap gap-2">
-              <input name="reason" placeholder="السبب (داخلي فقط)" />
-              {(doctor
-                ? [
-                    ["absent", "غياب الطبيب"],
-                    ["extra", "دوام إضافي"],
-                  ]
-                : [
-                    ["closed", "إغلاق العيادة"],
-                    ["center", "إغلاق المركز"],
-                  ]
-              ).map(([value, title]) => (
-                <Button type="submit" variant="outline" disabled={busy} key={value} value={value}>
-                  {title}
-                </Button>
-              ))}
-            </div>
+              <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+                إلغاء
+              </Button>
+            </SheetFooter>
           </form>
-        </section>
-      ) : (
-        <p>أضف عيادة من الإعدادات أولًا.</p>
-      )}
-      <section className={panel}>
-        <h2 className="font-bold">الجدول الأسبوعي</h2>
-        {list(r.slots, true)}
-      </section>
-      <section className={panel}>
-        <h2 className="font-bold">الاستثناءات القادمة</h2>
-        {list(
-          r.exceptions.filter((e) => e.day! >= todayAden()),
-          false,
-        )}
-      </section>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
