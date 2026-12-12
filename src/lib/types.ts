@@ -193,7 +193,7 @@ export interface VisitDetails {
   queueNo: number | null;
 }
 
-export type LedgerType = "visit" | "payment" | "settlement" | "opening";
+export type LedgerType = "direct" | "visit" | "payment" | "settlement" | "opening";
 
 export interface LedgerEntry {
   id: string;
@@ -231,6 +231,7 @@ export interface DashboardData {
 }
 
 export interface DailyClosing {
+  directCount?: number;
   byClinic?: { name: string; visits: number; services: number; paid: number }[];
   settlements?: number;
   date: string;
@@ -248,10 +249,10 @@ export interface DailyClosing {
   transactions: {
     id: string;
     time: string;
-    type: "payment" | "settlement";
-    patientId: string;
+    type: "direct" | "payment" | "settlement";
+    patientId: string | null;
     patientName: string;
-    fileNumber: number;
+    fileNumber: number | null;
     amount: number;
     methodName: string;
     userName: string;

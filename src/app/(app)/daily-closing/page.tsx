@@ -143,6 +143,7 @@ function ClosingView() {
 
           <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="الملخص">
             <StatCard label="عدد الزيارات" value={<Num value={data.visitsCount} />} />
+            <StatCard label="عمليات الخدمات المباشرة" value={<Num value={data.directCount ?? 0} />} />
             <StatCard label="إجمالي قيمة الخدمات" value={<Money value={data.servicesTotal} currency={currency} />} />
             <StatCard label="إجمالي الخصومات" value={<Money value={data.discountsTotal} currency={currency} />} />
             <StatCard
@@ -159,7 +160,7 @@ function ClosingView() {
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
-                <span className="text-muted-foreground">منه من زيارات اليوم</span>
+                <span className="text-muted-foreground">من زيارات اليوم والخدمات المباشرة</span>
                 <Money value={data.collectedFromToday} currency={currency} className="font-semibold" />
               </div>
               <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
@@ -241,12 +242,18 @@ function ClosingView() {
                         <Td>
                           <Num value={t.time} />
                         </Td>
-                        <Td>{t.type === "settlement" ? "سداد" : "دفعة زيارة"}</Td>
+                        <Td>{t.type === "direct" ? "خدمة مباشرة" : t.type === "settlement" ? "سداد" : "دفعة زيارة"}</Td>
                         <Td>
-                          <Link href={`/patients/${t.patientId}`} className="hover:underline">
-                            {t.patientName}
-                          </Link>{" "}
-                          <span className="num text-xs text-muted-foreground">#{t.fileNumber}</span>
+                          {t.patientId ? (
+                            <>
+                              <Link href={`/patients/${t.patientId}`} className="hover:underline">
+                                {t.patientName}
+                              </Link>{" "}
+                              <span className="num text-xs text-muted-foreground">#{t.fileNumber}</span>
+                            </>
+                          ) : (
+                            t.patientName
+                          )}
                         </Td>
                         <Td>{t.methodName}</Td>
                         <Td className="text-muted-foreground">{t.userName}</Td>

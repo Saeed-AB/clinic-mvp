@@ -18,6 +18,7 @@ const schema = z.discriminatedUnion("action", [
     action: z.literal("clinic"),
     id: id.nullable(),
     doctors: z.array(id),
+    services: z.array(id),
     values: z.object({
       name,
       description: z.string().max(500),
@@ -27,7 +28,6 @@ const schema = z.discriminatedUnion("action", [
       entry_fee_service_id: id.nullable(),
     }),
   }),
-  z.object({ action: z.literal("scope"), id, all: flag, units: z.array(id) }),
   z.object({
     action: z.literal("doctor"),
     id,
@@ -63,10 +63,7 @@ export const POST = handler(async ({ actor, req }) => {
   let res;
   switch (x.action) {
     case "clinic":
-      res = await db.rpc("save_department", { p_id: x.id, p_values: x.values, p_doctors: x.doctors });
-      break;
-    case "scope":
-      res = await db.rpc("service_scope", { p_service: x.id, p_all: x.all, p_units: x.units });
+      res = await db.rpc("save_clinic_catalog", { p_services: x.services, p_id: x.id, p_values: x.values, p_doctors: x.doctors });
       break;
     case "doctor": {
       let photo: string | null | undefined = x.remove ? null : undefined;

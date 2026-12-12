@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarDays, CalendarPlus, HandCoins, UserPlus, Users, Wallet } from "lucide-react";
+import { Plus, ArrowLeft, CalendarDays, CalendarPlus, HandCoins, UserPlus, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { formatDate, formatWeekday, todayAden } from "@/lib/format/date";
 import { reportsService } from "@/lib/services/reports";
 import { useApi } from "@/lib/use-api";
 import { useDrawers } from "@/stores/drawers";
-import {Duty} from "@/components/duty"
+import { Duty } from "@/components/duty";
 import { useLookups } from "@/stores/lookups";
 import { useSession } from "@/stores/session";
 
@@ -35,22 +35,36 @@ export default function DashboardPage() {
 
       <Card className="p-4 sm:p-5">
         <PatientSearchBox />
-        <div className="mt-4 grid gap-2 sm:grid-cols-3">
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
           <Button onClick={() => openDrawer("visit")} className="justify-start">
             <CalendarPlus /> زيارة جديدة
+          </Button>
+          <Button asChild variant="outline" className="justify-start">
+            <Link href="/direct-services?new=1">
+              <Plus />
+              خدمة مباشرة
+            </Link>
           </Button>
           <Button variant="outline" onClick={() => openDrawer("patient")} className="justify-start">
             <UserPlus /> مريض جديد
           </Button>
-          <Link href="/debtors" className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-medium hover:bg-muted max-sm:h-11">
+          <Link
+            href="/debtors"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-medium hover:bg-muted max-sm:h-11"
+          >
             <HandCoins className="size-4" /> المدينون والسداد
           </Link>
         </div>
       </Card>
 
-      <Duty/>
+      <Duty />
       <section aria-label="ملخص اليوم" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="زيارات اليوم" loading={loading && !data} value={<Num value={data?.visitsCount ?? 0} />} icon={<CalendarDays />} />
+        <StatCard
+          label="زيارات اليوم"
+          loading={loading && !data}
+          value={<Num value={data?.visitsCount ?? 0} />}
+          icon={<CalendarDays />}
+        />
         <StatCard
           label="زيارات مفتوحة"
           loading={loading && !data}
@@ -58,14 +72,39 @@ export default function DashboardPage() {
           value={<Num value={data?.openCount ?? 0} />}
           hint={data && data.openCount > 0 ? "تحتاج إكمال وإغلاق" : undefined}
         />
-        <StatCard label="المحصّل اليوم" loading={loading && !data} tone="settled" value={<Money value={data?.collected ?? 0} currency={currency} />} icon={<Wallet />} />
-        <StatCard label="ديون جديدة اليوم" loading={loading && !data} tone={data && data.newDebts > 0 ? "debt" : "default"} value={<Money value={data?.newDebts ?? 0} currency={currency} />} />
+        <StatCard
+          label="المحصّل اليوم"
+          loading={loading && !data}
+          tone="settled"
+          value={<Money value={data?.collected ?? 0} currency={currency} />}
+          icon={<Wallet />}
+        />
+        <StatCard
+          label="ديون جديدة اليوم"
+          loading={loading && !data}
+          tone={data && data.newDebts > 0 ? "debt" : "default"}
+          value={<Money value={data?.newDebts ?? 0} currency={currency} />}
+        />
       </section>
 
       {data?.admin ? (
         <section aria-label="ملخص الديون" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="إجمالي الديون على المرضى" tone="debt" value={<Money value={data.admin.totalDebts} currency={currency} />} hint="للمدير فقط" />
-          <StatCard label="عدد المرضى المدينين" value={<Num value={data.admin.debtorsCount} />} icon={<Users />} hint={<Link href="/debtors" className="text-primary hover:underline">عرض المدينين</Link>} />
+          <StatCard
+            label="إجمالي الديون على المرضى"
+            tone="debt"
+            value={<Money value={data.admin.totalDebts} currency={currency} />}
+            hint="للمدير فقط"
+          />
+          <StatCard
+            label="عدد المرضى المدينين"
+            value={<Num value={data.admin.debtorsCount} />}
+            icon={<Users />}
+            hint={
+              <Link href="/debtors" className="text-primary hover:underline">
+                عرض المدينين
+              </Link>
+            }
+          />
         </section>
       ) : null}
 

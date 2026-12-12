@@ -3,6 +3,7 @@
 import {
   CalendarDays,
   ClipboardList,
+  ReceiptText,
   FileSpreadsheet,
   HandCoins,
   Home,
@@ -36,6 +37,7 @@ import { useSession } from "@/stores/session";
 const NAV = [
   { href: "/dashboard", label: "الرئيسية", icon: Home, admin: false },
   { href: "/patients", label: "المرضى", icon: Users, admin: false },
+  { href: "/direct-services", label: "الخدمات المباشرة", icon: ReceiptText, admin: false },
   { href: "/visits", label: "الزيارات", icon: CalendarDays, admin: false },
   { href: "/schedules", label: "الدوامات", icon: CalendarDays, admin: false },
   { href: "/debtors", label: "المدينون والسداد", icon: HandCoins, admin: false },

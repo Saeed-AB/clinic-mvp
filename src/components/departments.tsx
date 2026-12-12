@@ -59,6 +59,7 @@ export function Departments({ data, center }: Props) {
             <TableRow>
               <Th>العيادة أو القسم</Th>
               <Th>الأطباء</Th>
+              <Th>الخدمات</Th>
               <Th>رسوم الدخول</Th>
               <Th>الحالة</Th>
               <Th>الإجراءات</Th>
@@ -76,6 +77,7 @@ export function Departments({ data, center }: Props) {
                     .map((d) => d.name)
                     .join("، ") || "بدون أطباء"}
                 </Td>
+                <Td>{data.services.filter((s) => available(center, k.id, s.id)).length}</Td>
                 <Td>{data.services.find((s) => s.id === k.entry_fee_service_id)?.name ?? "بدون رسوم"}</Td>
                 <Td>
                   <Badge className={k.is_active ? "bg-primary-soft text-primary" : "bg-muted text-muted-foreground"}>
@@ -121,6 +123,10 @@ function Toggle({
 function Editor({ center, data, unit, close }: Props & { unit?: Unit; close: () => void }) {
   const initial = linked(center, unit);
   const [ids, setIds] = useState(() => initial.map((d) => d.id));
+  const [serviceIds, setServiceIds] = useState(() =>
+    unit ? data.services.filter((s) => available(center, unit.id, s.id)).map((s) => s.id) : [],
+  );
+  const [filter, setFilter] = useState("");
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -153,6 +159,7 @@ function Editor({ center, data, unit, close }: Props & { unit?: Unit; close: () 
         action: "clinic",
         id: unit?.id ?? null,
         doctors: ids,
+        services: serviceIds,
         values: {
           name: String(f.get("name")).trim(),
           description: String(f.get("description")).trim(),
@@ -261,6 +268,69 @@ function Editor({ center, data, unit, close }: Props & { unit?: Unit; close: () 
                   ))}
               </div>
             </Field>
+            <Field
+              label="خدمات العيادة"
+              htmlFor="unit-services"
+              hint="اختر الخدمات المتاحة عند تسجيل زيارة أو خدمة مباشرة بهذه العيادة."
+            >
+              <Popover onOpenChange={() => setFilter("")}>
+                <PopoverTrigger asChild>
+                  <Button id="unit-services" variant="outline" className="w-full justify-between">
+                    {serviceIds.length ? "عدد الخدمات المحددة " + serviceIds.length : "اختر الخدمات"}
+                    <ChevronsUpDown />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[var(--radix-popover-trigger-width)] space-y-2 p-2">
+                  <Input
+                    placeholder="ابحث باسم الخدمة"
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.preventDefault();
+                    }}
+                  />
+                  <div className="max-h-48 overflow-auto">
+                    {data.services
+                      .filter((s) => (s.active || serviceIds.includes(s.id)) && normalize(s.name).includes(normalize(filter)))
+                      .map((s) => (
+                        <Button
+                          key={s.id}
+                          aria-pressed={serviceIds.includes(s.id)}
+                          variant={serviceIds.includes(s.id) ? "secondary" : "ghost"}
+                          className="w-full justify-between"
+                          onClick={() => {
+                            if (fee === s.id) setFee("none");
+                            setServiceIds((prev) => (prev.includes(s.id) ? prev.filter((id) => id !== s.id) : [...prev, s.id]));
+                          }}
+                        >
+                          {s.name} {serviceIds.includes(s.id) && <Check />}
+                        </Button>
+                      ))}
+                    {!data.services.some((s) => s.active && normalize(s.name).includes(normalize(filter))) && (
+                      <p className="p-2 text-sm text-muted-foreground">لا توجد خدمات مطابقة</p>
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {data.services
+                  .filter((s) => serviceIds.includes(s.id))
+                  .map((s) => (
+                    <Button
+                      key={s.id}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        if (fee === s.id) setFee("none");
+                        setServiceIds((prev) => prev.filter((id) => id !== s.id));
+                      }}
+                    >
+                      {s.name}
+                      <X />
+                    </Button>
+                  ))}
+              </div>
+            </Field>
             <Field label="خدمة رسوم الدخول" htmlFor="unit-fee" hint="تُضاف الخدمة تلقائيًا عند تسجيل زيارة في هذه العيادة.">
               <Select value={fee} onValueChange={setFee}>
                 <SelectTrigger id="unit-fee">
@@ -269,7 +339,7 @@ function Editor({ center, data, unit, close }: Props & { unit?: Unit; close: () 
                 <SelectContent>
                   <SelectItem value="none">بدون رسوم دخول</SelectItem>
                   {data.services
-                    .filter((s) => s.active && available(center, unit?.id ?? "", s.id))
+                    .filter((s) => s.active && serviceIds.includes(s.id))
                     .map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.name} · {s.defaultPrice} {data.clinic.currency}

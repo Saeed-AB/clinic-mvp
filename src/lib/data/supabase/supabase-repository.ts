@@ -830,6 +830,7 @@ export class SupabaseRepository implements Repository {
       byMethod: { methodId: string; name: string; amount: number; count: number }[];
       byDoctor: { doctorId: string; name: string; visits: number; services: number }[];
       discountsByUser: { userId: string; name: string; amount: number; count: number }[];
+      directCount: number;
       transactions: DailyClosing["transactions"];
       byClinic: DailyClosing["byClinic"];
       settlements: number;
@@ -853,6 +854,7 @@ export class SupabaseRepository implements Repository {
       discountsByUser: r.discountsByUser ?? [],
       byDoctor: r.byDoctor ?? [],
       openVisits,
+      directCount: r.directCount,
       transactions: r.transactions ?? [],
     };
   }

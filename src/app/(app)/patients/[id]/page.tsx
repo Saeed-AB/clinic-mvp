@@ -27,8 +27,15 @@ import { useDrawers } from "@/stores/drawers";
 import { useLookups } from "@/stores/lookups";
 import { useIsAdmin } from "@/stores/session";
 
-const TYPE_LABEL: Record<LedgerType, string> = { visit: "زيارة", payment: "دفعة", settlement: "سداد", opening: "رصيد افتتاحي" };
+const TYPE_LABEL: Record<LedgerType, string> = {
+  direct: "خدمة مباشرة",
+  visit: "زيارة",
+  payment: "دفعة",
+  settlement: "سداد",
+  opening: "رصيد افتتاحي",
+};
 const TYPE_CLASS: Record<LedgerType, string> = {
+  direct: "bg-primary-soft text-primary",
   visit: "bg-scheduled-soft text-scheduled",
   payment: "bg-settled-soft text-settled",
   settlement: "bg-credit-soft text-credit",
@@ -79,7 +86,12 @@ export default function PatientPage() {
             {p.notes ? <p className="mt-2 text-sm">{p.notes}</p> : null}
           </div>
 
-          <div className={cn("rounded-xl px-5 py-3 text-end", p.indicator === "debt" ? "bg-debt-soft" : p.indicator === "credit" ? "bg-credit-soft" : "bg-settled-soft")}>
+          <div
+            className={cn(
+              "rounded-xl px-5 py-3 text-end",
+              p.indicator === "debt" ? "bg-debt-soft" : p.indicator === "credit" ? "bg-credit-soft" : "bg-settled-soft",
+            )}
+          >
             <p className="text-xs text-muted-foreground">الرصيد الحالي</p>
             <p className={cn("text-3xl font-bold", indicatorText[p.indicator])}>
               <Money value={Math.abs(p.balance)} currency={currency} />
@@ -138,7 +150,10 @@ export default function PatientPage() {
               </TableHeader>
               <TableBody>
                 {shown.map((e) => (
-                  <TableRow key={`${e.type}-${e.id}`} className={cn(e.cancelled && "text-muted-foreground", e.visitId && e.type === "visit" && "hover:bg-muted/50")}>
+                  <TableRow
+                    key={`${e.type}-${e.id}`}
+                    className={cn(e.cancelled && "text-muted-foreground", e.visitId && e.type === "visit" && "hover:bg-muted/50")}
+                  >
                     <Td className="text-xs whitespace-nowrap">
                       <Num value={formatDateTime(e.date)} />
                     </Td>
@@ -165,7 +180,11 @@ export default function PatientPage() {
                     <Td className="text-end">{e.debit ? <Money value={e.debit} plain className="text-debt" /> : "—"}</Td>
                     <Td className="text-end">{e.credit ? <Money value={e.credit} plain className="text-settled" /> : "—"}</Td>
                     <Td className="text-end font-semibold">
-                      <Money value={e.balanceAfter} plain className={cn(e.balanceAfter > 0 ? "text-debt" : e.balanceAfter < 0 ? "text-credit" : "")} />
+                      <Money
+                        value={e.balanceAfter}
+                        plain
+                        className={cn(e.balanceAfter > 0 ? "text-debt" : e.balanceAfter < 0 ? "text-credit" : "")}
+                      />
                     </Td>
                   </TableRow>
                 ))}
@@ -231,10 +250,23 @@ function OpeningBalanceDialog({
         </DialogHeader>
         <div className="mt-4 space-y-3">
           <Field label="المبلغ" htmlFor="ob-amount" required error={err ?? undefined}>
-            <MoneyInput id="ob-amount" autoFocus value={amount} suffix={currencyLabel} onChange={(e) => setAmount(e.target.value)} aria-invalid={!!err} />
+            <MoneyInput
+              id="ob-amount"
+              autoFocus
+              value={amount}
+              suffix={currencyLabel}
+              onChange={(e) => setAmount(e.target.value)}
+              aria-invalid={!!err}
+            />
           </Field>
           <Field label="ملاحظة" htmlFor="ob-note">
-            <Textarea id="ob-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثال: منقول من الدفتر" />
+            <Textarea
+              id="ob-note"
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="مثال: منقول من الدفتر"
+            />
           </Field>
         </div>
         <DialogFooter>
