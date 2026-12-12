@@ -30,7 +30,11 @@ export interface User {
 
 export type PublicUser = Omit<User, "password">;
 
+export type DoctorInput = Partial<Omit<Doctor, "photoUrl">> & { name: string; photoData?: string | null };
 export interface Doctor {
+  bio?: string;
+  visible?: boolean;
+  photoUrl?: string;
   id: string;
   name: string;
   specialty: string;

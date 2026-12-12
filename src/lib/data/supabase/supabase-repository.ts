@@ -869,9 +869,20 @@ export class SupabaseRepository implements Repository {
       this.getMethodRows(),
       this.getProfileRows(),
     ]);
+    const paths = doctors.flatMap((d) => (d.photo?.startsWith(clinicRow.id + "/") ? [d.photo] : []));
+    const urls = new Map<string, string>();
+    if (paths.length) {
+      const signed = await this.db.storage.from("doctor-photos").createSignedUrls(paths, 3600);
+      for (const item of signed.data ?? []) if (item.path && item.signedUrl) urls.set(item.path, item.signedUrl);
+    }
     return {
       clinic: mapClinic(clinicRow),
-      doctors: doctors.map(mapDoctor),
+      doctors: doctors.map((d) => ({
+        ...mapDoctor(d),
+        bio: d.bio ?? "",
+        visible: d.visible,
+        photoUrl: d.photo ? urls.get(d.photo) : undefined,
+      })),
       services: services.map(mapService),
       paymentMethods: methods.map(mapMethod),
       users: profiles.map(mapProfile),
@@ -925,23 +936,43 @@ export class SupabaseRepository implements Repository {
     return mapService(data);
   }
 
-  async saveDoctor(_actor: Actor, input: Partial<Doctor> & { name: string }) {
-    this.doctorsCache = null;
-    if (input.id) {
-      const patch: Partial<Row<"doctors">> = { name: input.name };
-      if (input.specialty !== undefined) patch.specialty = input.specialty;
-      if (input.active !== undefined) patch.is_active = input.active;
-      const { data, error } = await this.db.from("doctors").update(patch).eq("id", input.id).select("*").single();
-      if (error || !data) throw toAppError(error);
-      return mapDoctor(data);
+  async saveDoctor(_actor: Actor, input: import("@/lib/types").DoctorInput) {
+    const center = await this.getClinicRow();
+    const storage = this.db.storage.from("doctor-photos");
+    const patch: Partial<Row<"doctors">> = {
+      name: input.name,
+      specialty: input.specialty,
+      is_active: input.active,
+      bio: input.bio,
+      visible: input.visible,
+    };
+    let previous: string | null = null;
+    if (input.photoData !== undefined) {
+      if (input.id) {
+        const old = await this.db.from("doctors").select("photo").eq("id", input.id).single();
+        if (old.error || !old.data) throw toAppError(old.error);
+        previous = old.data.photo;
+      }
+      patch.photo = null;
+      if (input.photoData) {
+        const bytes = Buffer.from(input.photoData, "base64");
+        if (bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WEBP" || bytes.length > 524288)
+          throw new AppError("VALIDATION", "الصورة غير صالحة");
+        patch.photo = center.id + "/" + crypto.randomUUID() + ".webp";
+        const upload = await storage.upload(patch.photo, bytes, { contentType: "image/webp" });
+        if (upload.error) throw new AppError("VALIDATION", "تعذّر رفع الصورة");
+      }
     }
-    const clinic = await this.getClinicRow();
-    const { data, error } = await this.db
-      .from("doctors")
-      .insert({ center_id: clinic.id, name: input.name, specialty: input.specialty ?? "", is_active: input.active ?? true })
-      .select("*")
-      .single();
-    if (error || !data) throw toAppError(error);
+    const query = input.id
+      ? this.db.from("doctors").update(patch).eq("id", input.id)
+      : this.db.from("doctors").insert({ ...patch, center_id: center.id, name: input.name });
+    const { data, error } = await query.select("*").single();
+    if (error || !data) {
+      if (patch.photo) await storage.remove([patch.photo]);
+      throw toAppError(error);
+    }
+    if (previous?.startsWith(center.id + "/")) await storage.remove([previous]);
+    this.doctorsCache = null;
     return mapDoctor(data);
   }
 

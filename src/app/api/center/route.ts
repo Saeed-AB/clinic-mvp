@@ -29,14 +29,6 @@ const schema = z.discriminatedUnion("action", [
     }),
   }),
   z.object({
-    action: z.literal("doctor"),
-    id,
-    visible: flag,
-    bio: z.string().max(500),
-    photo: z.string().max(710000).optional(),
-    remove: flag,
-  }),
-  z.object({
     action: z.literal("weekly"),
     values: z.object({ ...span, clinic_id: id, weekday: z.number().int().min(0).max(6) }),
   }),
@@ -65,22 +57,6 @@ export const POST = handler(async ({ actor, req }) => {
     case "clinic":
       res = await db.rpc("save_clinic_catalog", { p_services: x.services, p_id: x.id, p_values: x.values, p_doctors: x.doctors });
       break;
-    case "doctor": {
-      let photo: string | null | undefined = x.remove ? null : undefined;
-      if (x.photo) {
-        const bytes = Buffer.from(x.photo, "base64");
-        if (bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WEBP" || bytes.length > 524288)
-          throw new AppError("VALIDATION", "الصورة غير صالحة");
-        photo = c.id + "/" + crypto.randomUUID() + ".webp";
-        const upload = await db.storage.from("doctor-photos").upload(photo, bytes, { contentType: "image/webp" });
-        if (upload.error) throw new AppError("VALIDATION", "تعذّر رفع الصورة");
-      }
-      const old = await db.from("doctors").select("photo").eq("id", x.id).single();
-      res = await db.from("doctors").update({ bio: x.bio, visible: x.visible, photo }).eq("id", x.id).select("id").single();
-      const stale = res.error ? photo : photo !== undefined ? old.data?.photo : null;
-      if (stale) await db.storage.from("doctor-photos").remove([stale]);
-      break;
-    }
     case "weekly":
     case "exception":
       res = await db.from(x.action === "weekly" ? "schedules" : "schedule_exceptions").insert({ ...x.values, center_id: c.id });

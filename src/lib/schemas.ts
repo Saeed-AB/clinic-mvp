@@ -119,7 +119,9 @@ export const serviceSchema = z.object({
   isEntryFee: z.boolean().optional(),
 });
 export const doctorSchema = z.object({
-  id: z.string().optional(),
+  bio: z.string().trim().max(500).optional(),
+  visible: z.boolean().optional(),
+  photoData: z.string().min(1).max(700000).nullable().optional(),
   name: z.string().trim().min(1, "اسم الطبيب مطلوب"),
   specialty: z.string().trim().optional(),
   active: z.boolean().optional(),

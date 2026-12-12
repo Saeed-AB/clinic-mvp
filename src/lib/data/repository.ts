@@ -136,9 +136,7 @@ export interface Repository {
   /** تعديل دفعة سداد عام غير ملغاة (المبلغ/طريقة الدفع/السند/الملاحظة) */
   editSettlement(actor: Actor, paymentId: string, input: PaymentInput): Promise<PatientSummary>;
 
-  listVisits(
-    filter: VisitFilter,
-  ): Promise<{
+  listVisits(filter: VisitFilter): Promise<{
     rows: VisitRow[];
     summary: { count: number; open: number; collected: number };
     total: number;
@@ -169,7 +167,7 @@ export interface Repository {
   getSettings(): Promise<Settings>;
   updateClinic(actor: Actor, input: Partial<Omit<Clinic, "id">>): Promise<Clinic>;
   saveService(actor: Actor, input: Partial<Service> & { name: string; defaultPrice: number }): Promise<Service>;
-  saveDoctor(actor: Actor, input: Partial<Doctor> & { name: string }): Promise<Doctor>;
+  saveDoctor(actor: Actor, input: import("@/lib/types").DoctorInput): Promise<Doctor>;
   savePaymentMethod(actor: Actor, input: Partial<PaymentMethod> & { name: string }): Promise<PaymentMethod>;
   saveUser(
     actor: Actor,

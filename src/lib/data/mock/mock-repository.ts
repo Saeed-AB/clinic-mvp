@@ -904,7 +904,7 @@ export class MockRepository implements Repository {
     return svc;
   }
 
-  async saveDoctor(actor: Actor, input: Partial<Db["doctors"][number]> & { name: string }) {
+  async saveDoctor(actor: Actor, input: import("@/lib/types").DoctorInput) {
     assertCan(actor, "settings.manage");
     if (!input.name.trim()) throw new AppError("VALIDATION", "اسم الطبيب مطلوب");
     let d = input.id ? this.db.doctors.find((x) => x.id === input.id) : undefined;
@@ -917,6 +917,9 @@ export class MockRepository implements Repository {
       if (input.specialty !== undefined) d.specialty = input.specialty.trim();
       if (input.active !== undefined) d.active = input.active;
     }
+    if(input.bio!==undefined)d.bio=input.bio;
+    if(input.visible!==undefined)d.visible=input.visible;
+    if(input.photoData!==undefined)d.photoUrl=input.photoData?"data:image/webp;base64,"+input.photoData:undefined;
     this.audit(actor, before ? "update" : "create", "doctor", d.id, before, { ...d });
     return d;
   }

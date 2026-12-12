@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 import { useDrawers } from "@/stores/drawers";
 import { useSession } from "@/stores/session";
 
-import { CenterSettings } from "@/components/center-settings";
+import { CenterSettings, DoctorProfile } from "@/components/center-settings";
 type Tab = "units" | "clinic" | "services" | "doctors" | "methods" | "users";
 const TABS: { value: Tab; label: string }[] = [
   { value: "clinic", label: "إعدادات المركز" },
@@ -56,9 +56,9 @@ function SettingsView() {
         onChange={(v) => router.replace(v === "clinic" ? pathname : `${pathname}?tab=${v}`, { scroll: false })}
         items={TABS}
       />
-      {loading && !data ? (
+      {loading && (!data || tab === "doctors") ? (
         <LoadingRows rows={6} />
-      ) : error && !data ? (
+      ) : error && (!data || tab === "doctors") ? (
         <ErrorState message={error} onRetry={reload} />
       ) : data ? (
         <>
@@ -296,6 +296,7 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
   };
 
   async function save() {
+    if (busy || form.processing) return;
     const v = validate(form, isNew);
     if (v) return setErr(v);
     setBusy(true);
@@ -424,7 +425,7 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
             </form>
           </SheetBody>
           <SheetFooter>
-            <Button className="w-full" loading={busy} onClick={save}>
+            <Button className="w-full" disabled={!!form.processing} loading={busy} onClick={save}>
               {isNew ? "إضافة" : "حفظ التعديل"}
             </Button>
           </SheetFooter>
@@ -487,12 +488,34 @@ function DoctorsTab({ data }: { data: Settings }) {
       items={data.doctors}
       columns={[
         { header: "الاسم", cell: (d) => <span className="font-medium">{d.name}</span> },
+        {
+          header: "الظهور في الدليل",
+          cell: (d) => (
+            <Badge className={d.visible === false ? "bg-muted text-muted-foreground" : "bg-primary-soft text-primary"}>
+              {d.visible === false ? "مخفي" : "مفعّل"}
+            </Badge>
+          ),
+        },
         { header: "التخصص", cell: (d) => d.specialty || "—", className: "max-sm:hidden" },
       ]}
-      emptyForm={{ name: "", specialty: "" }}
-      toForm={(d) => ({ name: d.name, specialty: d.specialty, active: d.active })}
+      emptyForm={{ name: "", specialty: "", bio: "", visible: true }}
+      toForm={(d) => ({
+        name: d.name,
+        specialty: d.specialty,
+        active: d.active,
+        bio: d.bio ?? "",
+        visible: d.visible ?? true,
+        photoUrl: d.photoUrl ?? "",
+      })}
       validate={(f) => (!String(f.name).trim() ? "اسم الطبيب مطلوب" : null)}
-      toPayload={(f) => ({ name: f.name, specialty: f.specialty, ...(f.active !== undefined ? { active: f.active } : {}) })}
+      toPayload={(f) => ({
+        name: f.name,
+        specialty: f.specialty,
+        bio: f.bio,
+        visible: f.visible,
+        photoData: f.removePhoto ? null : f.photoData || undefined,
+        ...(f.active !== undefined ? { active: f.active } : {}),
+      })}
       renderForm={(f, set) => (
         <>
           <Field label="اسم الطبيب" htmlFor="doc-name" required>
@@ -507,6 +530,7 @@ function DoctorsTab({ data }: { data: Settings }) {
           <Field label="التخصص" htmlFor="doc-spec">
             <Input id="doc-spec" value={String(f.specialty)} onChange={(e) => set("specialty", e.target.value)} />
           </Field>
+          <DoctorProfile form={f} set={set} />
         </>
       )}
     />

@@ -107,6 +107,9 @@ export type Database = {
       };
       doctors: {
         Row: {
+          bio: string | null;
+          visible: boolean;
+          photo: string | null;
           center_id: string;
           id: string;
           is_active: boolean;
@@ -114,6 +117,9 @@ export type Database = {
           specialty: string;
         };
         Insert: {
+          bio?: string | null;
+          visible?: boolean;
+          photo?: string | null;
           center_id: string;
           id?: string;
           is_active?: boolean;
@@ -121,6 +127,9 @@ export type Database = {
           specialty?: string;
         };
         Update: {
+          bio?: string | null;
+          visible?: boolean;
+          photo?: string | null;
           center_id?: string;
           id?: string;
           is_active?: boolean;
