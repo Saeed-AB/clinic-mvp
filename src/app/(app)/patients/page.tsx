@@ -77,11 +77,14 @@ function PatientsView() {
 
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-56 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Search
+            className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
           <Input
             type="search"
-            aria-label="بحث برقم الملف أو الاسم أو الجوال"
-            placeholder="بحث برقم الملف أو الاسم أو الجوال"
+            aria-label="بحث برقم الملف أو الجوال"
+            placeholder="بحث برقم الملف أو الجوال"
             className="ps-9"
             value={term}
             onChange={(e) => setTerm(e.target.value)}
@@ -133,42 +136,55 @@ function PatientsView() {
           <ErrorState message={error} onRetry={reload} />
         ) : data && data.rows.length ? (
           <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <Th>رقم الملف</Th>
-                <Th>الاسم</Th>
-                <Th className="max-sm:hidden">الجنس</Th>
-                <Th className="max-sm:hidden">الجوال</Th>
-                <Th className="max-md:hidden">المنطقة</Th>
-                <Th className="text-end">الرصيد</Th>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.rows.map((p) => (
-                <TableRow key={p.id} className="cursor-pointer hover:bg-muted/50" onClick={() => router.push(`/patients/${p.id}`)}>
-                  <Td>
-                    <Num value={String(p.fileNumber)} />
-                  </Td>
-                  <Td className="font-medium">
-                    <Link href={`/patients/${p.id}`} className="hover:text-primary hover:underline" onClick={(e) => e.stopPropagation()}>
-                      {p.name}
-                    </Link>
-                  </Td>
-                  <Td className="max-sm:hidden text-muted-foreground">{p.gender === "male" ? "ذكر" : "أنثى"}</Td>
-                  <Td className="max-sm:hidden">{p.phone ? <Num value={p.phone} /> : "—"}</Td>
-                  <Td className="max-md:hidden text-muted-foreground">{p.area || "—"}</Td>
-                  <Td className="text-end">
-                    <div className="flex items-center justify-end gap-2">
-                      <Money value={p.balance} currency={currency} className="font-semibold" />
-                      <BalanceBadge indicator={p.indicator} />
-                    </div>
-                  </Td>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <Th>رقم الملف</Th>
+                  <Th>الاسم</Th>
+                  <Th className="max-sm:hidden">الجنس</Th>
+                  <Th className="max-sm:hidden">الجوال</Th>
+                  <Th className="max-md:hidden">المنطقة</Th>
+                  <Th className="text-end">الرصيد</Th>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <Pagination page={data.page} pageCount={data.pageCount} total={data.total} onChange={(p) => setParam("page", String(p), false)} />
+              </TableHeader>
+              <TableBody>
+                {data.rows.map((p) => (
+                  <TableRow
+                    key={p.id}
+                    className="cursor-pointer hover:bg-muted/50"
+                    onClick={() => router.push(`/patients/${p.id}`)}
+                  >
+                    <Td>
+                      <Num value={String(p.fileNumber)} />
+                    </Td>
+                    <Td className="font-medium">
+                      <Link
+                        href={`/patients/${p.id}`}
+                        className="hover:text-primary hover:underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {p.name}
+                      </Link>
+                    </Td>
+                    <Td className="max-sm:hidden text-muted-foreground">{p.gender === "male" ? "ذكر" : "أنثى"}</Td>
+                    <Td className="max-sm:hidden">{p.phone ? <Num value={p.phone} /> : "—"}</Td>
+                    <Td className="max-md:hidden text-muted-foreground">{p.area || "—"}</Td>
+                    <Td className="text-end">
+                      <div className="flex items-center justify-end gap-2">
+                        <Money value={p.balance} currency={currency} className="font-semibold" />
+                        <BalanceBadge indicator={p.indicator} />
+                      </div>
+                    </Td>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <Pagination
+              page={data.page}
+              pageCount={data.pageCount}
+              total={data.total}
+              onChange={(p) => setParam("page", String(p), false)}
+            />
           </>
         ) : filtered ? (
           <EmptyState

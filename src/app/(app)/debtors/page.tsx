@@ -37,6 +37,7 @@ function DebtorsView() {
   const pathname = usePathname();
   const openDrawer = useDrawers((s) => s.openDrawer);
   const isAdmin = useIsAdmin();
+  const lookups = useLookups((s) => s.data);
   const currency = useLookups((s) => s.data?.clinic.currency);
 
   const kind = (params.get("kind") === "credit" ? "credit" : "debt") as Kind;
@@ -97,7 +98,13 @@ function DebtorsView() {
           { header: "آخر زيارة", key: "lastVisit", width: 14 },
           { header: "آخر سداد", key: "lastPayment", width: 14 },
         ],
-        rows: res.rows.map((r) => ({ ...r, balance: Math.abs(r.balance), phone: r.phone ?? "", lastVisit: r.lastVisit ?? "", lastPayment: r.lastPayment ?? "لم يسدد" })),
+        rows: res.rows.map((r) => ({
+          ...r,
+          balance: Math.abs(r.balance),
+          phone: r.phone ?? "",
+          lastVisit: r.lastVisit ?? "",
+          lastPayment: r.lastPayment ?? "لم يسدد",
+        })),
         totalRow: { name: `الإجمالي (${res.rows.length} مريض)`, balance: res.rows.reduce((s, r) => s + Math.abs(r.balance), 0) },
       });
       toast.success("تم تصدير ملف الإكسل");
@@ -133,13 +140,27 @@ function DebtorsView() {
           loading={loading && !data}
           value={<Money value={Math.abs(data?.total ?? 0)} currency={currency} />}
         />
-        <StatCard label={isDebt ? "عدد المرضى المدينين" : "عدد المرضى أصحاب الرصيد"} loading={loading && !data} value={<Num value={data?.count ?? 0} />} />
+        <StatCard
+          label={isDebt ? "عدد المرضى المدينين" : "عدد المرضى أصحاب الرصيد"}
+          loading={loading && !data}
+          value={<Num value={data?.count ?? 0} />}
+        />
       </section>
 
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-56 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input type="search" aria-label="بحث برقم الملف أو الجوال" placeholder="بحث برقم الملف أو الجوال" className="ps-9" value={term} onChange={(e) => setTerm(e.target.value)} />
+          <Search
+            className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            type="search"
+            aria-label="بحث برقم الملف أو الجوال"
+            placeholder="بحث برقم الملف أو الجوال"
+            className="ps-9"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+          />
         </div>
         <div className="w-44">
           <Select value={sort} onValueChange={(v) => setParam("sort", v === "oldest" ? "oldest" : "")}>
@@ -154,7 +175,10 @@ function DebtorsView() {
         </div>
         {isDebt ? (
           <div className="w-52">
-            <Select value={inactiveDays ? String(inactiveDays) : "all"} onValueChange={(v) => setParam("inactive", v === "all" ? "" : v)}>
+            <Select
+              value={inactiveDays ? String(inactiveDays) : "all"}
+              onValueChange={(v) => setParam("inactive", v === "all" ? "" : v)}
+            >
               <SelectTrigger aria-label="فلتر الفترة">
                 <SelectValue />
               </SelectTrigger>
@@ -179,7 +203,11 @@ function DebtorsView() {
             {filtered ? (
               <p className="border-b border-border px-4 py-2.5 text-sm text-muted-foreground">
                 <Num value={data.matchCount} /> نتيجة بمجموع{" "}
-                <Money value={Math.abs(data.rows.reduce((s, r) => s + r.balance, 0))} currency={currency} className="font-medium text-foreground" />
+                <Money
+                  value={Math.abs(data.rows.reduce((s, r) => s + r.balance, 0))}
+                  currency={currency}
+                  className="font-medium text-foreground"
+                />
                 {data.pageCount > 1 ? " في هذه الصفحة" : ""}
               </p>
             ) : null}
@@ -213,9 +241,12 @@ function DebtorsView() {
                       <Money value={Math.abs(r.balance)} plain />
                     </Td>
                     <Td className="text-muted-foreground max-md:hidden">
-                      <Num value={formatShortDate(r.lastVisit)} />
+                      <Num value={formatShortDate(r.lastVisit)} />{" "}
+                      {(lookups?.center?.clinics.length ?? 0) > 1 ? r.lastClinic : null}
                     </Td>
-                    <Td className="text-muted-foreground max-md:hidden">{r.lastPayment ? <Num value={formatShortDate(r.lastPayment)} /> : "لم يسدد"}</Td>
+                    <Td className="text-muted-foreground max-md:hidden">
+                      {r.lastPayment ? <Num value={formatShortDate(r.lastPayment)} /> : "لم يسدد"}
+                    </Td>
                     <Td className="text-end">
                       <span className="flex items-center justify-end gap-1.5">
                         <Button
@@ -228,7 +259,11 @@ function DebtorsView() {
                           <History />
                         </Button>
                         {isDebt ? (
-                          <Button size="sm" variant="secondary" onClick={() => openDrawer("settlement", { patientId: r.patientId })}>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => openDrawer("settlement", { patientId: r.patientId })}
+                          >
                             <HandCoins /> سداد
                           </Button>
                         ) : (
@@ -242,13 +277,24 @@ function DebtorsView() {
                 ))}
               </TableBody>
             </Table>
-            <Pagination page={data.page} pageCount={data.pageCount} total={data.matchCount} onChange={(p) => setParam("page", String(p), false)} />
+            <Pagination
+              page={data.page}
+              pageCount={data.pageCount}
+              total={data.matchCount}
+              onChange={(p) => setParam("page", String(p), false)}
+            />
           </>
         ) : filtered ? (
           <EmptyState
             title="لا توجد نتائج"
             action={
-              <Button variant="outline" onClick={() => { setTerm(""); router.replace(pathname); }}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setTerm("");
+                  router.replace(pathname);
+                }}
+              >
                 مسح الفلاتر
               </Button>
             }
@@ -256,7 +302,10 @@ function DebtorsView() {
         ) : isDebt ? (
           <EmptyState title="لا يوجد مرضى مدينون" description="كل المرضى خالصون. الدفع المقدّم يتسجل من ملف المريض." />
         ) : (
-          <EmptyState title="لا يوجد مرضى لهم رصيد دائن" description="الرصيد الدائن ينشأ عند دفع مبلغ أكبر من المستحق على المريض." />
+          <EmptyState
+            title="لا يوجد مرضى لهم رصيد دائن"
+            description="الرصيد الدائن ينشأ عند دفع مبلغ أكبر من المستحق على المريض."
+          />
         )}
       </Card>
     </div>

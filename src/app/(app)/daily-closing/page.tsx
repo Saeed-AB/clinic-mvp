@@ -74,7 +74,15 @@ function ClosingView() {
 
       <div className="no-print flex flex-wrap items-center gap-3">
         {(lookups?.center?.clinics.length ?? 0) > 1 && (
-          <select className="rounded-lg border p-2" aria-label="العيادة" value={unit} onChange={(e) => setUnit(e.target.value)}>
+          <select
+            className="rounded-lg border p-2"
+            aria-label="العيادة"
+            value={unit}
+            onChange={(e) => {
+              setUnit(e.target.value);
+              setDoctor("");
+            }}
+          >
             <option value="">كل المركز</option>
             {lookups?.center?.clinics.map((k) => (
               <option key={k.id} value={k.id}>
@@ -85,11 +93,13 @@ function ClosingView() {
         )}
         <select className="rounded-lg border p-2" aria-label="الطبيب" value={doctor} onChange={(e) => setDoctor(e.target.value)}>
           <option value="">كل الأطباء</option>
-          {lookups?.doctors.map((k) => (
-            <option key={k.id} value={k.id}>
-              {k.name}
-            </option>
-          ))}
+          {lookups?.doctors
+            .filter((d) => !unit || lookups.center?.links.some((l) => l.clinic_id === unit && l.doctor_id === d.id))
+            .map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.name}
+              </option>
+            ))}
         </select>
         <DateNav
           value={date}

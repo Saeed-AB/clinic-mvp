@@ -352,8 +352,8 @@ export function VisitDrawer() {
                         <Input
                           ref={searchRef}
                           type="search"
-                          aria-label="البحث عن المريض بالاسم أو رقم الملف أو الجوال"
-                          placeholder="الاسم أو رقم الملف أو الجوال"
+                          aria-label="البحث عن المريض برقم الملف أو الجوال"
+                          placeholder="رقم الملف أو الجوال"
                           className="ps-9"
                           value={query}
                           aria-invalid={!!errors.patient}

@@ -768,6 +768,7 @@ export type Database = {
           id: string | null;
           indicator: string | null;
           last_payment: string | null;
+          last_clinic: string | null;
           last_visit: string | null;
           notes: string | null;
           phone: string | null;

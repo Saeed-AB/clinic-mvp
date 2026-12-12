@@ -16,20 +16,20 @@ import {
   type Unit,
 } from "@/lib/domain/center";
 export type SearchParams = Promise<{ q?: string; city?: string; specialty?: string }>;
-async function directory() {
+async function directory(q: string, slug?: string) {
   const result: Roster & { centers: Center[] } = { centers: [], clinics: [], doctors: [], links: [], slots: [], exceptions: [] };
   if (!isSupabaseMode()) return result;
   const db = createClient(supabaseUrl(), supabaseAnonKey(), { auth: { persistSession: false } });
-  const { data, error } = await db.rpc("center_directory");
+  const { data, error } = await db.rpc("filtered_directory", { q: slug ? "" : q, p_slug: slug ?? null });
   if (error) throw new Error("تعذر تحميل الدليل");
   for (const key of Object.keys(result) as (keyof typeof result)[]) result[key] = data[key] ?? [];
   return result;
 }
 export async function Directory({ slug, searchParams }: { slug?: string; searchParams: SearchParams }) {
-  const r = await directory(),
-    params = await searchParams;
+  const params = await searchParams;
   const query = normalize(String(params.q ?? "")),
     specialty = slug ? "" : params.specialty;
+  const r = await directory(query, slug);
   const selected = slug ? r.centers.find((c) => c.slug === slug) : undefined;
   if (slug && !selected) notFound();
   const candidates = selected ? [selected] : r.centers.filter((c) => !params.city || c.city === params.city);

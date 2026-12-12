@@ -370,13 +370,8 @@ export class SupabaseRepository implements Repository {
         patientName: pat?.full_name ?? "—",
         fileNumber: pat?.file_number ?? 0,
         doctorId: v.doctor_id ?? "",
-        doctorName:
-          [
-            (units.data?.length ?? 0) > 1 ? units.data?.find((k) => k.id === v.clinic_id)?.name : null,
-            v.doctor_id ? await this.doctorName(v.doctor_id) : null,
-          ]
-            .filter(Boolean)
-            .join(" · ") || "—",
+        clinicName: (units.data?.length ?? 0) > 1 ? units.data?.find((k) => k.id === v.clinic_id)?.name : undefined,
+        doctorName: v.doctor_id ? await this.doctorName(v.doctor_id) : "—",
         total,
         paid,
         remaining: total - paid,
@@ -402,23 +397,16 @@ export class SupabaseRepository implements Repository {
       const { data } = await this.db.from("patients_overview").select("*").ilike("phone", `%${digits}`);
       byPhone = (data ?? []).map(mapPatientOverview);
     }
-    let byName: PatientSummary[] = [];
-    if (/[^\d]/.test(term)) {
-      const { data } = await this.db.from("patients_overview").select("*").ilike("full_name", `%${term}%`).limit(15);
-      const excluded = new Set([byFileNumber?.id, ...byPhone.map((p) => p.id)]);
-      byName = (data ?? []).map(mapPatientOverview).filter((p) => !excluded.has(p.id));
-    }
-    return { byFileNumber, byPhone, byName };
+    return { byFileNumber, byPhone, byName: [] };
   }
-
   async listPatients(filter: PatientFilter) {
     let query = this.db.from("patients_overview").select("*", { count: "exact" });
     const q = filter.q?.trim();
     if (q) {
       const digits = q.replace(/[^\d]/g, "");
-      const ors = [`full_name.ilike.%${q}%`];
-      if (digits) ors.push(`file_number.eq.${digits}`, `phone.ilike.%${digits}%`);
-      query = query.or(ors.join(","));
+      if (!digits) return { rows: [], total: 0, page: 1, pageCount: 1 };
+      query =
+        digits.length <= 7 ? query.or(`file_number.eq.${digits},phone.ilike.%${digits}%`) : query.ilike("phone", `%${digits}%`);
     }
     if (filter.gender) query = query.eq("gender", filter.gender);
     if (filter.indicator) query = query.eq("indicator", filter.indicator);
@@ -582,7 +570,7 @@ export class SupabaseRepository implements Repository {
 
     // محصّل اليوم هنا = دفعات زيارات اليوم المعروضة فقط (بنفس فلتر الطبيب/الحالة)، وليس كل دفعات
     // العيادة في هذا التاريخ — سداد الديون العامة (settlement) له رقمه الخاص في الإقفال اليومي.
-    const dayVisitIds = (data ?? []).map((v) => v.id);
+    const dayVisitIds = rows.map((v) => v.id);
     let collected = 0;
     if (dayVisitIds.length) {
       const { data: pays, error: payErr } = await this.db
@@ -601,8 +589,8 @@ export class SupabaseRepository implements Repository {
     return {
       rows: paged,
       summary: {
-        count: data?.filter((v) => v.status !== "cancelled").length ?? 0,
-        open: data?.filter((v) => v.status === "open").length ?? 0,
+        count: rows.filter((v) => v.status !== "cancelled").length,
+        open: rows.filter((v) => v.status === "open").length,
         collected,
       },
       total,
@@ -785,6 +773,7 @@ export class SupabaseRepository implements Repository {
       phone: r.phone,
       balance: Number(r.balance ?? 0),
       lastVisit: r.last_visit,
+      lastClinic: r.last_clinic,
       lastPayment: r.last_payment,
     }));
     const total = all.reduce((s, r) => s + r.balance, 0);

@@ -160,6 +160,7 @@ export interface VisitRow {
   fileNumber: number;
   doctorId: string;
   doctorName: string;
+  clinicName?: string;
   total: number;
   paid: number;
   remaining: number;
@@ -212,6 +213,7 @@ export interface DebtorRow {
   phone: string | null;
   balance: number;
   lastVisit: string | null;
+  lastClinic?: string | null;
   lastPayment: string | null;
 }
 

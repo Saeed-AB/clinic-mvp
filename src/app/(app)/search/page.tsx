@@ -26,22 +26,36 @@ function SearchResults() {
 
   // رقم ملف مطابق ولا يوجد تطابق آخر: يفتح ملف المريض مباشرة
   useEffect(() => {
-    if (data?.byFileNumber && data.byPhone.length === 0 && data.byName.length === 0) router.replace(`/patients/${data.byFileNumber.id}`);
+    if (data?.byFileNumber && data.byPhone.length === 0 && data.byName.length === 0)
+      router.replace(`/patients/${data.byFileNumber.id}`);
   }, [data, router]);
 
   const list = data
-    ? [...(data.byFileNumber ? [data.byFileNumber] : []), ...data.byPhone.filter((p) => p.id !== data.byFileNumber?.id), ...data.byName]
+    ? [
+        ...(data.byFileNumber ? [data.byFileNumber] : []),
+        ...data.byPhone.filter((p) => p.id !== data.byFileNumber?.id),
+        ...data.byName,
+      ]
     : [];
   const digits = q.replace(/[^\d]/g, "");
   const looksLikePhone = digits.length >= 7;
 
   return (
     <div className="space-y-5">
-      <PageHeader title="نتائج البحث" description={q ? <>عن: <span className="num font-medium text-foreground">{q}</span></> : undefined} />
+      <PageHeader
+        title="نتائج البحث"
+        description={
+          q ? (
+            <>
+              عن: <span className="num font-medium text-foreground">{q}</span>
+            </>
+          ) : undefined
+        }
+      />
       <PatientSearchBox defaultValue={q} key={q} />
       <Card>
         {!q ? (
-          <EmptyState title="اكتب الاسم أو رقم الملف أو الجوال للبحث" />
+          <EmptyState title="اكتب رقم الملف أو الجوال للبحث" />
         ) : loading ? (
           <LoadingRows rows={3} />
         ) : error ? (
@@ -73,7 +87,11 @@ function SearchResults() {
                       <span className="text-xs text-muted-foreground">{p.age != null ? `${p.age} سنة` : "العمر غير مسجل"}</span>
                     </span>
                     <span className="flex flex-col items-end gap-1">
-                      <Money value={Math.abs(p.balance)} currency={currency} className={cn("text-sm font-semibold", indicatorText[p.indicator])} />
+                      <Money
+                        value={Math.abs(p.balance)}
+                        currency={currency}
+                        className={cn("text-sm font-semibold", indicatorText[p.indicator])}
+                      />
                       <BalanceBadge indicator={p.indicator} />
                     </span>
                     <ChevronLeft className="size-4 text-muted-foreground" aria-hidden />

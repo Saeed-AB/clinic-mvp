@@ -47,6 +47,7 @@ function VisitsView() {
 
   const setParam = (key: string, value: string, resetPage = true) => {
     const next = new URLSearchParams(params.toString());
+    if (key === "clinic") next.delete("doctor");
     if (value) next.set(key, value);
     else next.delete(key);
     if (resetPage && key !== "page") next.delete("page");
@@ -164,11 +165,13 @@ function VisitsView() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">كل الأطباء</SelectItem>
-                {lookups?.doctors.map((d) => (
-                  <SelectItem key={d.id} value={d.id}>
-                    {d.name}
-                  </SelectItem>
-                ))}
+                {lookups?.doctors
+                  .filter((d) => !clinicId || lookups.center?.links.some((l) => l.clinic_id === clinicId && l.doctor_id === d.id))
+                  .map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      {d.name}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
           </div>

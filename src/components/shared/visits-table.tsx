@@ -78,7 +78,8 @@ export function VisitsTable({
               <Th>الوقت</Th>
               <Th>رقم الملف</Th>
               <Th>الاسم</Th>
-              <Th>العيادة / الطبيب</Th>
+              {rows.some((r) => r.clinicName) && <Th>العيادة</Th>}
+              <Th>الطبيب</Th>
               <Th>الحالة</Th>
               {!compact ? (
                 <>
@@ -180,6 +181,7 @@ export function VisitsTable({
                     {r.patientName}
                   </Link>
                 </Td>
+                {rows.some((v) => v.clinicName) && <Td>{r.clinicName}</Td>}
                 <Td className="whitespace-nowrap text-muted-foreground">{r.doctorName}</Td>
                 <Td>
                   <VisitStatusBadge status={r.status} />
@@ -262,7 +264,7 @@ export function VisitsTable({
                   <VisitStatusBadge status={r.status} />
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  <Num value={r.time} /> · ملف <Num value={String(r.fileNumber)} /> · {r.doctorName}
+                  <Num value={r.time} /> · ملف <Num value={String(r.fileNumber)} /> · {r.clinicName} {r.doctorName}
                 </p>
               </div>
               <div className="text-end">
