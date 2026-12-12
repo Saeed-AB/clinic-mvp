@@ -34,6 +34,8 @@ function VisitsView() {
 
   const date = params.get("date") || todayAden();
   const status = (params.get("status") || "") as VisitStatus | "";
+  const units = lookups?.center?.clinics ?? [];
+  const clinicId = params.get("clinic") || (units.length === 1 ? units[0].id : "");
   const doctorId = params.get("doctor") || "";
   const q = params.get("q") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
@@ -62,14 +64,14 @@ function VisitsView() {
   }, [term]);
 
   const { data, error, loading, reload } = useApi(
-    () => visitsService.list({ date, status, doctorId, q, page }),
-    [date, status, doctorId, q, page],
+    () => visitsService.list({ date, status, clinicId, doctorId, q, page }),
+    [date, status, clinicId, doctorId, q, page],
   );
-  const filtered = !!status || !!doctorId || !!q;
+  const filtered = !!params.get("clinic") || !!status || !!doctorId || !!q;
 
   // تحريك الدور يكون واضحًا فقط عند تصفية طبيب واحد (حتى تتطابق الصفوف المتجاورة في الجدول مع دور نفس الطبيب فعليًا)
   // ولتاريخ اليوم أو القادم فقط. عندها تُرتَّب الصفوف نفسها حسب الدور لا الوقت، فيتطابق الترتيب الظاهر مع الأزرار/السحب.
-  const canReorder = !!doctorId && !isPastDate;
+  const canReorder = (lookups?.center ? !!clinicId && !doctorId : !!doctorId) && !status && !q && !isPastDate;
   const rows = data?.rows ?? [];
   const displayRows = canReorder
     ? [...rows].sort((a, b) => {
@@ -112,7 +114,10 @@ function VisitsView() {
         <DateNav value={date} onChange={(d) => setParam("date", d === todayAden() ? "" : d)} />
         <div className="flex flex-1 flex-wrap gap-2 sm:flex-none">
           <div className="relative min-w-48 flex-1 sm:w-56 sm:flex-none">
-            <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Search
+              className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
             <Input
               type="search"
               aria-label="بحث بالاسم أو رقم الملف"
@@ -138,6 +143,21 @@ function VisitsView() {
             </Select>
           </div>
           <div className="w-full min-w-40 sm:w-48">
+            {units.length > 1 && (
+              <select
+                className="rounded-lg border p-2"
+                aria-label="العيادة"
+                value={clinicId}
+                onChange={(e) => setParam("clinic", e.target.value)}
+              >
+                <option value="">كل العيادات</option>
+                {units.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <Select value={doctorId || "all"} onValueChange={(v) => setParam("doctor", v === "all" ? "" : v)}>
               <SelectTrigger aria-label="فلتر الطبيب">
                 <SelectValue />
@@ -155,14 +175,24 @@ function VisitsView() {
         </div>
       </div>
 
-      {!doctorId && !isPastDate && data && data.rows.some((r) => r.queueNo != null) ? (
-        <p className="text-xs text-muted-foreground">صفِّ النتائج حسب طبيب واحد لإعادة ترتيب الدور.</p>
+      {!canReorder && !isPastDate && data && data.rows.some((r) => r.queueNo != null) ? (
+        <p className="text-xs text-muted-foreground">لترتيب الدور اختر عيادة واحدة وأزل فلاتر الطبيب والحالة والبحث.</p>
       ) : null}
 
       <section aria-label="ملخص" className="grid grid-cols-3 gap-3">
         <StatCard label="عدد الزيارات" loading={loading && !data} value={<Num value={data?.summary.count ?? 0} />} />
-        <StatCard label="منها مفتوحة" loading={loading && !data} tone={data && data.summary.open > 0 ? "warning" : "default"} value={<Num value={data?.summary.open ?? 0} />} />
-        <StatCard label="إجمالي المحصّل" loading={loading && !data} tone="settled" value={<Money value={data?.summary.collected ?? 0} currency={currency} />} />
+        <StatCard
+          label="منها مفتوحة"
+          loading={loading && !data}
+          tone={data && data.summary.open > 0 ? "warning" : "default"}
+          value={<Num value={data?.summary.open ?? 0} />}
+        />
+        <StatCard
+          label="إجمالي المحصّل"
+          loading={loading && !data}
+          tone="settled"
+          value={<Money value={data?.summary.collected ?? 0} currency={currency} />}
+        />
       </section>
 
       <Card>
@@ -179,7 +209,12 @@ function VisitsView() {
               onMove={canReorder ? move : undefined}
               onReorder={canReorder ? reorder : undefined}
             />
-            <Pagination page={data.page} pageCount={data.pageCount} total={data.total} onChange={(p) => setParam("page", String(p), false)} />
+            <Pagination
+              page={data.page}
+              pageCount={data.pageCount}
+              total={data.total}
+              onChange={(p) => setParam("page", String(p), false)}
+            />
           </>
         ) : filtered ? (
           <EmptyState

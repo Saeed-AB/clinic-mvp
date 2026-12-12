@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/domain/balance.test.ts src/lib/data/supabase/supabase-repository.guard.test.ts"
+    "test": "node --import tsx --test src/lib/domain/center.test.ts src/lib/domain/balance.test.ts src/lib/data/supabase/supabase-repository.guard.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
@@ -20,7 +20,7 @@
     "@radix-ui/react-switch": "^1.1.1",
     "@radix-ui/react-tabs": "^1.1.2",
     "@sentry/nextjs": "^10.6.0",
-    "@supabase/ssr": "^0.5.2",
+    "@supabase/ssr": "0.8.0",
     "@supabase/supabase-js": "^2.47.10",
     "axios": "^1.7.9",
     "class-variance-authority": "^0.7.1",
@@ -47,5 +47,7 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

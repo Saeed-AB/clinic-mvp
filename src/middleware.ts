@@ -11,7 +11,7 @@ const isSupabaseMode = () => (process.env.DATA_SOURCE ?? "mock") === "supabase";
 function denyOrRedirect(req: NextRequest, role: "admin" | "receptionist", res: NextResponse) {
   const { pathname } = req.nextUrl;
   if (role !== "admin" && ADMIN_PAGES.some((p) => pathname.startsWith(p))) {
-    const url = new URL("/", req.url);
+    const url = new URL("/dashboard", req.url);
     url.searchParams.set("denied", "1");
     return NextResponse.redirect(url);
   }
@@ -22,28 +22,24 @@ async function middlewareSupabase(req: NextRequest) {
   const { pathname } = req.nextUrl;
   let response = NextResponse.next({ request: req });
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return req.cookies.getAll();
-        },
-        setAll(list: { name: string; value: string; options?: CookieOptions }[]) {
-          for (const { name, value } of list) req.cookies.set(name, value);
-          response = NextResponse.next({ request: req });
-          for (const { name, value, options } of list) response.cookies.set(name, value, options);
-        },
+  const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    cookies: {
+      getAll() {
+        return req.cookies.getAll();
+      },
+      setAll(list: { name: string; value: string; options?: CookieOptions }[]) {
+        for (const { name, value } of list) req.cookies.set(name, value);
+        response = NextResponse.next({ request: req });
+        for (const { name, value, options } of list) response.cookies.set(name, value, options);
       },
     },
-  );
+  });
 
   const { data } = await supabase.auth.getUser();
   const user = data.user;
 
   if (pathname === "/login") {
-    if (user) return NextResponse.redirect(new URL("/", req.url));
+    if (user) return NextResponse.redirect(new URL("/dashboard", req.url));
     return response;
   }
 
@@ -66,7 +62,7 @@ function middlewareMock(req: NextRequest) {
   const { pathname } = req.nextUrl;
   return verifySession(req.cookies.get(SESSION_COOKIE)?.value).then((session) => {
     if (pathname === "/login") {
-      if (session) return NextResponse.redirect(new URL("/", req.url));
+      if (session) return NextResponse.redirect(new URL("/dashboard", req.url));
       return NextResponse.next();
     }
     if (!session) {
@@ -79,6 +75,7 @@ function middlewareMock(req: NextRequest) {
 }
 
 export async function middleware(req: NextRequest) {
+  if (["/", "/admin"].includes(req.nextUrl.pathname) || req.nextUrl.pathname.startsWith("/c/")) return NextResponse.next();
   return isSupabaseMode() ? middlewareSupabase(req) : middlewareMock(req);
 }
 

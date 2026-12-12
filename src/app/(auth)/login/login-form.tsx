@@ -32,7 +32,7 @@ export function LoginForm() {
     try {
       await authService.login(values.username, values.password);
       const next = params.get("next");
-      router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
+      router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
       router.refresh();
     } catch (e) {
       setError(errorMessage(e));
@@ -54,7 +54,15 @@ export function LoginForm() {
             </p>
           ) : null}
           <Field label="اسم المستخدم" htmlFor="username" error={errors.username?.message}>
-            <Input id="username" autoComplete="username" autoFocus dir="ltr" className="text-start" aria-invalid={!!errors.username} {...register("username")} />
+            <Input
+              id="username"
+              autoComplete="username"
+              autoFocus
+              dir="ltr"
+              className="text-start"
+              aria-invalid={!!errors.username}
+              {...register("username")}
+            />
           </Field>
           <Field label="كلمة المرور" htmlFor="password" error={errors.password?.message}>
             <div className="relative">
@@ -90,11 +98,19 @@ export function LoginForm() {
             <Info className="size-4 text-primary" /> حسابات التجربة
           </p>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => fill("admin", "admin123")} className="rounded-lg border border-border bg-surface p-2.5 text-start hover:border-primary">
+            <button
+              type="button"
+              onClick={() => fill("admin", "admin123")}
+              className="rounded-lg border border-border bg-surface p-2.5 text-start hover:border-primary"
+            >
               <span className="block font-medium">المدير</span>
               <span className="num text-xs text-muted-foreground">admin / admin123</span>
             </button>
-            <button type="button" onClick={() => fill("reception", "reception123")} className="rounded-lg border border-border bg-surface p-2.5 text-start hover:border-primary">
+            <button
+              type="button"
+              onClick={() => fill("reception", "reception123")}
+              className="rounded-lg border border-border bg-surface p-2.5 text-start hover:border-primary"
+            >
               <span className="block font-medium">المسجل</span>
               <span className="num text-xs text-muted-foreground">reception / reception123</span>
             </button>

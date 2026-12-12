@@ -1,7 +1,7 @@
 // مسار داخلي خاص بصاحب المنصة فقط (ليس لعملاء النظام): إنشاء عيادة جديدة (tenant)
 // وأول حساب admin لها. محمي بمفتاح منصة سرّي (PLATFORM_ADMIN_SECRET) عبر ترويسة
 // x-platform-secret، منفصل تمامًا عن نظام تسجيل الدخول العادي RLS/الجلسات. يستخدم
-// عميل service role (admin-client.ts) لأنه يتجاوز نطاق العيادة الواحدة الذي يفرضه
+// عميل service role (admin-client.ts) لأنه يتجاوز نطاق المركز الواحدة الذي يفرضه
 // RLS على كل حساب عادي.
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
@@ -10,7 +10,7 @@ import { checkPlatformAccess } from "../_auth";
 
 const schema = z.object({
   clientName: z.string().trim().min(2, "اسم العميل قصير جدًا").max(200),
-  clinicName: z.string().trim().min(2, "اسم العيادة قصير جدًا").max(200),
+  clinicName: z.string().trim().min(2, "اسم المركز قصير جدًا").max(200),
   username: z
     .string()
     .trim()
@@ -35,15 +35,23 @@ export async function POST(req: NextRequest) {
 
   // 1) عيادة جديدة فارغة — تملأ بياناتها من الإعدادات بعد أول دخول
   const { data: clinic, error: clinicErr } = await admin
-    .from("clinics")
-    .insert({ name: clinicName, address: "", phone: "", base_currency: "YER", file_number_start: 1001, next_file_number: 1001, next_visit_no: 1 })
+    .from("centers")
+    .insert({
+      name: clinicName,
+      address: "",
+      phone: "",
+      base_currency: "YER",
+      file_number_start: 1001,
+      next_file_number: 1001,
+      next_visit_no: 1,
+    })
     .select("*")
     .single();
   if (clinicErr || !clinic) {
-    return NextResponse.json({ error: { message: clinicErr?.message ?? "تعذّر إنشاء العيادة" } }, { status: 500 });
+    return NextResponse.json({ error: { message: clinicErr?.message ?? "تعذّر إنشاء المركز" } }, { status: 500 });
   }
 
-  // 2) أول حساب admin لهذه العيادة
+  // 2) أول حساب admin لهذه المركز
   const temporaryPassword = generateTemporaryPassword();
   const { data: created, error: createErr } = await admin.auth.admin.createUser({
     email: usernameToEmail(username),
@@ -51,19 +59,27 @@ export async function POST(req: NextRequest) {
     email_confirm: true,
   });
   if (createErr || !created?.user) {
-    // تراجع: احذف العيادة التي أُنشئت للتو حتى لا تبقى يتيمة بلا مستخدم
-    await admin.from("clinics").delete().eq("id", clinic.id);
-    const taken = createErr?.message?.toLowerCase().includes("already") || createErr?.message?.toLowerCase().includes("registered");
-    return NextResponse.json({ error: { message: taken ? "اسم المستخدم مستخدم مسبقًا في عيادة أخرى — جرّب اسمًا آخر" : (createErr?.message ?? "تعذّر إنشاء الحساب") } }, { status: 409 });
+    // تراجع: احذف المركز التي أُنشئت للتو حتى لا تبقى يتيمة بلا مستخدم
+    await admin.from("centers").delete().eq("id", clinic.id);
+    const taken =
+      createErr?.message?.toLowerCase().includes("already") || createErr?.message?.toLowerCase().includes("registered");
+    return NextResponse.json(
+      {
+        error: {
+          message: taken ? "اسم المستخدم مستخدم مسبقًا في مركز آخر — جرّب اسمًا آخر" : (createErr?.message ?? "تعذّر إنشاء الحساب"),
+        },
+      },
+      { status: 409 },
+    );
   }
 
   const { error: profileErr } = await admin
     .from("profiles")
-    .insert({ id: created.user.id, clinic_id: clinic.id, full_name: clientName, username, role: "admin", is_active: true });
+    .insert({ id: created.user.id, center_id: clinic.id, full_name: clientName, username, role: "admin", is_active: true });
   if (profileErr) {
-    // تراجع كامل: احذف المستخدم والعيادة
+    // تراجع كامل: احذف المستخدم والمركز
     await admin.auth.admin.deleteUser(created.user.id);
-    await admin.from("clinics").delete().eq("id", clinic.id);
+    await admin.from("centers").delete().eq("id", clinic.id);
     return NextResponse.json({ error: { message: profileErr.message } }, { status: 500 });
   }
 

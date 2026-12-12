@@ -19,5 +19,6 @@ export const reportsService = {
     ),
   debtorsExport: (params: DebtorParams) =>
     get<{ rows: DebtorRow[]; total: number; count: number }>("/debtors/export", params as Record<string, unknown>),
-  dailyClosing: (date: string) => get<DailyClosing>("/daily-closing", { date }),
+  dailyClosing: (date: string, clinicId?: string, doctorId?: string) =>
+    get<DailyClosing>("/daily-closing", { date, clinicId, doctorId }),
 };

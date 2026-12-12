@@ -28,7 +28,12 @@ function ClosingView() {
   const currency = lookups?.clinic.currency;
   const today = todayAden();
   const date = isAdmin ? params.get("date") || today : today;
-  const { data, error, loading, reload } = useApi(() => reportsService.dailyClosing(date), [date]);
+  const [unit, setUnit] = useState("");
+  const [doctor, setDoctor] = useState("");
+  const { data, error, loading, reload } = useApi(
+    () => reportsService.dailyClosing(date, unit || undefined, doctor || undefined),
+    [date, unit, doctor],
+  );
   const [txQuery, setTxQuery] = useState("");
   const transactions = useMemo(() => {
     const q = txQuery.trim();
@@ -43,6 +48,20 @@ function ClosingView() {
         <p className="text-lg font-bold">{lookups?.clinic.name}</p>
         <p className="text-sm">الإقفال اليومي — {formatDate(date)}</p>
       </div>
+      {data?.byClinic && (
+        <div className="rounded-xl border bg-card p-4 space-y-2">
+          <strong>
+            سداد ديون المركز · <Money value={data.settlements ?? 0} />
+          </strong>
+          {(unit || doctor) && <p>السداد العام خارج إجمالي الفلتر</p>}
+          {(lookups?.center?.clinics.length ?? 0) > 1 &&
+            data.byClinic.map((k) => (
+              <p key={k.name}>
+                {k.name} · {k.visits} زيارة · خدمات <Money value={k.services} /> · محصّل <Money value={k.paid} />
+              </p>
+            ))}
+        </div>
+      )}
       <PageHeader
         title="الإقفال اليومي"
         description={formatDate(date)}
@@ -54,7 +73,30 @@ function ClosingView() {
       />
 
       <div className="no-print flex flex-wrap items-center gap-3">
-        <DateNav value={date} onChange={(d) => router.replace(d === today ? pathname : `${pathname}?date=${d}`)} disabled={!isAdmin} max={today} />
+        {(lookups?.center?.clinics.length ?? 0) > 1 && (
+          <select className="rounded-lg border p-2" aria-label="العيادة" value={unit} onChange={(e) => setUnit(e.target.value)}>
+            <option value="">كل المركز</option>
+            {lookups?.center?.clinics.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.name}
+              </option>
+            ))}
+          </select>
+        )}
+        <select className="rounded-lg border p-2" aria-label="الطبيب" value={doctor} onChange={(e) => setDoctor(e.target.value)}>
+          <option value="">كل الأطباء</option>
+          {lookups?.doctors.map((k) => (
+            <option key={k.id} value={k.id}>
+              {k.name}
+            </option>
+          ))}
+        </select>
+        <DateNav
+          value={date}
+          onChange={(d) => router.replace(d === today ? pathname : `${pathname}?date=${d}`)}
+          disabled={!isAdmin}
+          max={today}
+        />
         {!isAdmin ? <p className="text-xs text-muted-foreground">المسجل يعرض إقفال يومه فقط</p> : null}
       </div>
 
@@ -71,11 +113,16 @@ function ClosingView() {
               <p className="flex items-center gap-2 font-semibold text-open">
                 <AlertTriangle className="size-5" /> <Num value={data.openVisits.length} /> زيارات ما زالت مفتوحة
               </p>
-              <p className="mt-1 text-sm text-open/90">أكمل خدماتها وأغلقها قبل نهاية اليوم. المتبقي منها محسوب دينًا على المرضى.</p>
+              <p className="mt-1 text-sm text-open/90">
+                أكمل خدماتها وأغلقها قبل نهاية اليوم. المتبقي منها محسوب دينًا على المرضى.
+              </p>
               <ul className="mt-2 flex flex-wrap gap-2">
                 {data.openVisits.map((v) => (
                   <li key={v.id}>
-                    <Link href={`/visits/${v.id}`} className="inline-flex items-center gap-1 rounded-md bg-surface px-2.5 py-1 text-sm hover:underline">
+                    <Link
+                      href={`/visits/${v.id}`}
+                      className="inline-flex items-center gap-1 rounded-md bg-surface px-2.5 py-1 text-sm hover:underline"
+                    >
                       {v.patientName} <span className="num text-xs text-muted-foreground">#{v.number}</span>
                     </Link>
                   </li>
@@ -88,7 +135,11 @@ function ClosingView() {
             <StatCard label="عدد الزيارات" value={<Num value={data.visitsCount} />} />
             <StatCard label="إجمالي قيمة الخدمات" value={<Money value={data.servicesTotal} currency={currency} />} />
             <StatCard label="إجمالي الخصومات" value={<Money value={data.discountsTotal} currency={currency} />} />
-            <StatCard label="الديون الجديدة" tone={data.newDebts > 0 ? "debt" : "default"} value={<Money value={data.newDebts} currency={currency} />} />
+            <StatCard
+              label="الديون الجديدة"
+              tone={data.newDebts > 0 ? "debt" : "default"}
+              value={<Money value={data.newDebts} currency={currency} />}
+            />
           </section>
 
           <Card className="print-break-avoid p-4 sm:p-5">
@@ -119,13 +170,21 @@ function ClosingView() {
             <SmallTable
               title="الخصومات حسب المستخدم"
               head={["المستخدم", "الزيارات", "المبلغ"]}
-              rows={data.discountsByUser.map((u) => [u.name, <Num key="c" value={u.count} />, <Money key="a" value={u.amount} plain />])}
+              rows={data.discountsByUser.map((u) => [
+                u.name,
+                <Num key="c" value={u.count} />,
+                <Money key="a" value={u.amount} plain />,
+              ])}
               empty="لا توجد خصومات"
             />
             <SmallTable
               title="حسب الطبيب"
               head={["الطبيب", "الزيارات", "الخدمات"]}
-              rows={data.byDoctor.map((d) => [d.name, <Num key="c" value={d.visits} />, <Money key="a" value={d.services} plain />])}
+              rows={data.byDoctor.map((d) => [
+                d.name,
+                <Num key="c" value={d.visits} />,
+                <Money key="a" value={d.services} plain />,
+              ])}
               empty="لا توجد زيارات"
             />
           </div>
@@ -134,62 +193,65 @@ function ClosingView() {
             <CardHeader title="حركات اليوم" description="كل الدفعات والسدادات المسجلة" />
             {data.transactions.length ? (
               <>
-              <div className="no-print relative border-b border-border px-4 py-2.5">
-                <Search className="pointer-events-none absolute top-1/2 start-7 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <Input
-                  type="search"
-                  aria-label="بحث بالاسم أو رقم الملف"
-                  placeholder="بحث بالاسم أو رقم الملف"
-                  className="ps-9"
-                  value={txQuery}
-                  onChange={(e) => setTxQuery(e.target.value)}
-                />
-              </div>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <Th>الوقت</Th>
-                    <Th>النوع</Th>
-                    <Th>المريض</Th>
-                    <Th>الطريقة</Th>
-                    <Th>المسجل</Th>
-                    <Th className="text-end">المبلغ</Th>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {transactions.length === 0 ? (
+                <div className="no-print relative border-b border-border px-4 py-2.5">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 start-7 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden
+                  />
+                  <Input
+                    type="search"
+                    aria-label="بحث بالاسم أو رقم الملف"
+                    placeholder="بحث بالاسم أو رقم الملف"
+                    className="ps-9"
+                    value={txQuery}
+                    onChange={(e) => setTxQuery(e.target.value)}
+                  />
+                </div>
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <Td colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
-                        لا توجد نتائج مطابقة
-                      </Td>
+                      <Th>الوقت</Th>
+                      <Th>النوع</Th>
+                      <Th>المريض</Th>
+                      <Th>الطريقة</Th>
+                      <Th>المسجل</Th>
+                      <Th className="text-end">المبلغ</Th>
                     </TableRow>
-                  ) : null}
-                  {transactions.map((t) => (
-                    <TableRow key={t.id} className={cn(t.cancelled && "text-muted-foreground")}>
-                      <Td>
-                        <Num value={t.time} />
-                      </Td>
-                      <Td>{t.type === "settlement" ? "سداد" : "دفعة زيارة"}</Td>
-                      <Td>
-                        <Link href={`/patients/${t.patientId}`} className="hover:underline">
-                          {t.patientName}
-                        </Link>{" "}
-                        <span className="num text-xs text-muted-foreground">#{t.fileNumber}</span>
-                      </Td>
-                      <Td>{t.methodName}</Td>
-                      <Td className="text-muted-foreground">{t.userName}</Td>
-                      <Td className="text-end font-medium">
-                        <Money value={t.amount} plain className={cn(t.cancelled && "line-through")} />
-                        {t.cancelled ? (
-                          <span className="ms-2">
-                            <CancelledBadge />
-                          </span>
-                        ) : null}
-                      </Td>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {transactions.length === 0 ? (
+                      <TableRow>
+                        <Td colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
+                          لا توجد نتائج مطابقة
+                        </Td>
+                      </TableRow>
+                    ) : null}
+                    {transactions.map((t) => (
+                      <TableRow key={t.id} className={cn(t.cancelled && "text-muted-foreground")}>
+                        <Td>
+                          <Num value={t.time} />
+                        </Td>
+                        <Td>{t.type === "settlement" ? "سداد" : "دفعة زيارة"}</Td>
+                        <Td>
+                          <Link href={`/patients/${t.patientId}`} className="hover:underline">
+                            {t.patientName}
+                          </Link>{" "}
+                          <span className="num text-xs text-muted-foreground">#{t.fileNumber}</span>
+                        </Td>
+                        <Td>{t.methodName}</Td>
+                        <Td className="text-muted-foreground">{t.userName}</Td>
+                        <Td className="text-end font-medium">
+                          <Money value={t.amount} plain className={cn(t.cancelled && "line-through")} />
+                          {t.cancelled ? (
+                            <span className="ms-2">
+                              <CancelledBadge />
+                            </span>
+                          ) : null}
+                        </Td>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </>
             ) : (
               <EmptyState title="لا توجد حركات مالية في هذا اليوم" className="py-8" />
@@ -201,7 +263,19 @@ function ClosingView() {
   );
 }
 
-function SmallTable({ title, head, rows, total, empty }: { title: string; head: string[]; rows: ReactNode[][]; total?: ReactNode; empty: string }) {
+function SmallTable({
+  title,
+  head,
+  rows,
+  total,
+  empty,
+}: {
+  title: string;
+  head: string[];
+  rows: ReactNode[][];
+  total?: ReactNode;
+  empty: string;
+}) {
   return (
     <Card className="print-break-avoid">
       <CardHeader title={title} />

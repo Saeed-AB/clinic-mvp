@@ -12,6 +12,7 @@ import { formatDate, formatWeekday, todayAden } from "@/lib/format/date";
 import { reportsService } from "@/lib/services/reports";
 import { useApi } from "@/lib/use-api";
 import { useDrawers } from "@/stores/drawers";
+import {Duty} from "@/components/duty"
 import { useLookups } from "@/stores/lookups";
 import { useSession } from "@/stores/session";
 
@@ -47,6 +48,7 @@ export default function DashboardPage() {
         </div>
       </Card>
 
+      <Duty/>
       <section aria-label="ملخص اليوم" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="زيارات اليوم" loading={loading && !data} value={<Num value={data?.visitsCount ?? 0} />} icon={<CalendarDays />} />
         <StatCard

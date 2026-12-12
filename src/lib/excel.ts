@@ -5,7 +5,7 @@
 async function loadExcel() {
   // نسخة المتصفح الجاهزة من exceljs (بدون وحدات Node)
   const mod = await import("exceljs/dist/exceljs.min.js");
-  return (mod as unknown as { default?: typeof import("exceljs") }).default ?? mod;
+  return (mod as unknown as { default?: typeof import("exceljs") }).default ?? (mod as unknown as typeof import("exceljs"));
 }
 
 function download(buffer: ArrayBuffer, filename: string) {
@@ -38,7 +38,12 @@ export async function exportSheet(opts: {
   const wb = new ExcelJS.Workbook();
   wb.creator = "نظام العيادات";
   const ws = wb.addWorksheet(opts.sheetName, { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
-  ws.columns = opts.columns.map((c) => ({ header: c.header, key: c.key, width: c.width ?? 16, style: c.numFmt ? { numFmt: c.numFmt } : {} }));
+  ws.columns = opts.columns.map((c) => ({
+    header: c.header,
+    key: c.key,
+    width: c.width ?? 16,
+    style: c.numFmt ? { numFmt: c.numFmt } : {},
+  }));
   const header = ws.getRow(1);
   header.font = { bold: true, color: { argb: "FFFFFFFF" } };
   header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F766E" } };
@@ -70,7 +75,15 @@ export async function downloadImportTemplate() {
     sheetName: "الأرصدة",
     columns: IMPORT_COLUMNS,
     rows: [
-      { fileNumber: 15, name: "محمد أحمد علي الحميري", gender: "ذكر", age: 35, phone: "777123456", amount: 25000, note: "من الدفتر" },
+      {
+        fileNumber: 15,
+        name: "محمد أحمد علي الحميري",
+        gender: "ذكر",
+        age: 35,
+        phone: "777123456",
+        amount: 25000,
+        note: "من الدفتر",
+      },
       { fileNumber: "", name: "فاطمة صالح محمد العولقي", gender: "أنثى", age: 28, phone: "", amount: 10000, note: "" },
     ],
   });

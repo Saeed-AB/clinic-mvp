@@ -3,8 +3,13 @@ import { handler } from "@/lib/server/http";
 
 export const dynamic = "force-dynamic";
 
-/** الإقفال اليومي للمدير فقط */
+/** الإقفال اليومي حسب الدور */
 export const GET = handler(
-  async ({ repo, search }) => repo.getDailyClosing(search.get("date") || todayAden()),
+  async ({ repo, search, actor }) =>
+    repo.getDailyClosing(
+      actor.role === "admin" ? search.get("date") || todayAden() : todayAden(),
+      search.get("clinicId") || undefined,
+      search.get("doctorId") || undefined,
+    ),
   { action: "closing.view" },
 );

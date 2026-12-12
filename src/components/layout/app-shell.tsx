@@ -34,11 +34,12 @@ import { useRequestProgress } from "@/stores/request-progress";
 import { useSession } from "@/stores/session";
 
 const NAV = [
-  { href: "/", label: "الرئيسية", icon: Home, admin: false },
+  { href: "/dashboard", label: "الرئيسية", icon: Home, admin: false },
   { href: "/patients", label: "المرضى", icon: Users, admin: false },
   { href: "/visits", label: "الزيارات", icon: CalendarDays, admin: false },
+  { href: "/schedules", label: "الدوامات", icon: CalendarDays, admin: false },
   { href: "/debtors", label: "المدينون والسداد", icon: HandCoins, admin: false },
-  { href: "/daily-closing", label: "الإقفال اليومي", icon: ClipboardList, admin: true },
+  { href: "/daily-closing", label: "الإقفال اليومي", icon: ClipboardList, admin: false },
   { href: "/import", label: "استيراد الأرصدة", icon: FileSpreadsheet, admin: true },
   { href: "/settings", label: "الإعدادات", icon: Settings, admin: true },
 ];
@@ -49,7 +50,7 @@ function DeniedNotice() {
   useEffect(() => {
     if (params.get("denied")) {
       toast.error("هذه الصفحة للمدير فقط");
-      router.replace("/");
+      router.replace("/dashboard");
     }
   }, [params, router]);
   return null;
@@ -98,7 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const items = NAV.filter((n) => !n.admin || user?.role === "admin");
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const isActive = (href: string) => (href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href));
 
   const nav = (
     <nav aria-label="القائمة الرئيسية" className="flex flex-col gap-1">
@@ -120,7 +121,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             isActive(n.href) ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
-          {pendingHref === n.href ? <Loader2 className="size-[18px] animate-spin" aria-hidden /> : <n.icon className="size-[18px]" aria-hidden />}
+          {pendingHref === n.href ? (
+            <Loader2 className="size-[18px] animate-spin" aria-hidden />
+          ) : (
+            <n.icon className="size-[18px]" aria-hidden />
+          )}
           {n.label}
         </Link>
       ))}
@@ -145,7 +150,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         <p className="text-xs text-muted-foreground">{user ? ROLE_LABEL[user.role] : ""}</p>
       </div>
       <span className="flex items-center gap-1">
-        <Button variant="ghost" size="icon" onClick={() => setChangePasswordOpen(true)} aria-label="تغيير كلمة المرور" title="تغيير كلمة المرور">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setChangePasswordOpen(true)}
+          aria-label="تغيير كلمة المرور"
+          title="تغيير كلمة المرور"
+        >
           <KeyRound />
         </Button>
         <Button variant="ghost" size="icon" onClick={logout} aria-label="تسجيل الخروج" title="تسجيل الخروج">
@@ -171,7 +182,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Button variant="ghost" size="icon" onClick={() => setMobileOpen(true)} aria-label="فتح القائمة">
           <Menu />
         </Button>
-        <Link href="/" className="truncate font-semibold">
+        <Link href="/dashboard" className="truncate font-semibold">
           {clinic?.name ?? "نظام العيادات"}
         </Link>
         <Button size="icon" onClick={() => openDrawer("visit")} aria-label="زيارة جديدة">
@@ -200,10 +211,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex">
         {/* الشريط الجانبي للشاشات الكبيرة */}
         <aside className="no-print sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-5 border-e border-border bg-surface p-4 lg:flex">
-          <Link href="/" className="flex items-center gap-2.5 px-1">
+          <Link href="/dashboard" className="flex items-center gap-2.5 px-1">
             <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
               <svg viewBox="0 0 32 32" className="size-5" aria-hidden>
-                <path d="M16 5c-3.6 0-6.8 1.8-6.8 5.9 0 2.7 1 4.1 1.6 7.1.6 3.3 1 7.4 2.6 7.4 1.5 0 1.4-4.1 2.6-4.1s1.1 4.1 2.6 4.1c1.6 0 2-4.1 2.6-7.4.6-3 1.6-4.4 1.6-7.1C22.8 6.8 19.6 5 16 5z" fill="currentColor" />
+                <path
+                  d="M16 5c-3.6 0-6.8 1.8-6.8 5.9 0 2.7 1 4.1 1.6 7.1.6 3.3 1 7.4 2.6 7.4 1.5 0 1.4-4.1 2.6-4.1s1.1 4.1 2.6 4.1c1.6 0 2-4.1 2.6-7.4.6-3 1.6-4.4 1.6-7.1C22.8 6.8 19.6 5 16 5z"
+                  fill="currentColor"
+                />
               </svg>
             </span>
             <span className="min-w-0">

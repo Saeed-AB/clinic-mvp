@@ -2,10 +2,7 @@
 
 import { z } from "zod";
 
-const money = z.coerce
-  .number({ invalid_type_error: "أدخل رقمًا صحيحًا" })
-  .int("المبلغ بدون كسور")
-  .min(0, "المبلغ لا يكون سالبًا");
+const money = z.coerce.number({ invalid_type_error: "أدخل رقمًا صحيحًا" }).int("المبلغ بدون كسور").min(0, "المبلغ لا يكون سالبًا");
 
 const positiveMoney = z.coerce
   .number({ invalid_type_error: "أدخل رقمًا صحيحًا" })
@@ -60,7 +57,8 @@ export const visitSchema = z
     patientId: z.string().optional().nullable(),
     newPatient: patientSchema.optional().nullable(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "التاريخ غير صحيح"),
-    doctorId: z.string().min(1, "اختر الطبيب"),
+    clinicId: z.string().uuid().optional(),
+    doctorId: z.string(),
     services: z.array(z.object({ serviceId: z.string().min(1), price: money })).default([]),
     payment: paymentSchema.optional().nullable(),
   })
@@ -71,10 +69,21 @@ export const priceSchema = z.object({ price: money });
 export const reasonSchema = z.object({ reason: z.string().trim().min(3, "اذكر سبب الإلغاء (3 أحرف على الأقل)").max(300) });
 export const moveVisitSchema = z.object({ direction: z.enum(["up", "down"]) });
 export const reorderVisitSchema = z.object({
-  prevVisitId: z.string().nullable().optional().transform((v) => v ?? null),
-  nextVisitId: z.string().nullable().optional().transform((v) => v ?? null),
+  prevVisitId: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
+  nextVisitId: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
 });
-export const discountSchema = z.object({ value: z.coerce.number().min(0, "الخصم لا يكون سالبًا"), type: z.enum(["amount", "percent"]) });
+export const discountSchema = z.object({
+  value: z.coerce.number().min(0, "الخصم لا يكون سالبًا"),
+  type: z.enum(["amount", "percent"]),
+});
 export const openingBalanceSchema = z.object({ amount: positiveMoney, note: optionalText });
 export const loginSchema = z.object({
   username: z.string().trim().min(1, "اسم المستخدم مطلوب"),

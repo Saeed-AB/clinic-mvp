@@ -19,7 +19,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   }
 
   const admin = createSupabaseAdminClient();
-  const { error } = await admin.from("profiles").update({ is_active: parsed.data.active }).eq("clinic_id", id);
+  const { error } = await admin.from("profiles").update({ is_active: parsed.data.active }).eq("center_id", id);
   if (error) {
     return NextResponse.json({ error: { message: error.message } }, { status: 500 });
   }

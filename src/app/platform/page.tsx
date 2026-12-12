@@ -93,7 +93,17 @@ function SecretGate({ onVerified }: { onVerified: (secret: string) => void }) {
               </p>
             ) : null}
             <Field label="مفتاح المنصة" htmlFor="secret" required>
-              <Input id="secret" type="password" dir="ltr" className="text-start" autoComplete="off" autoFocus value={value} onChange={(e) => setValue(e.target.value)} required />
+              <Input
+                id="secret"
+                type="password"
+                dir="ltr"
+                className="text-start"
+                autoComplete="off"
+                autoFocus
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                required
+              />
             </Field>
             <Button type="submit" className="w-full" size="lg" loading={loading}>
               دخول
@@ -135,7 +145,7 @@ function ClinicsDashboard({ secret, onLogout }: { secret: string; onLogout: () =
     <main className="mx-auto max-w-4xl px-4 py-8 sm:py-10">
       <PageHeader
         title="العملاء"
-        description="عيادات المنصة — إنشاء عيادة جديدة وإدارة حساباتها"
+        description="مراكز المنصة — إنشاء مركز جديد وإدارة حساباتها"
         actions={
           <>
             <Button onClick={() => setAddOpen(true)}>
@@ -154,12 +164,16 @@ function ClinicsDashboard({ secret, onLogout }: { secret: string; onLogout: () =
         ) : error ? (
           <ErrorState message={error} onRetry={load} />
         ) : clinics!.length === 0 ? (
-          <EmptyState title="لا يوجد عملاء بعد" description="ابدأ بإضافة أول عيادة." action={<Button onClick={() => setAddOpen(true)}>إضافة عميل</Button>} />
+          <EmptyState
+            title="لا يوجد عملاء بعد"
+            description="ابدأ بإضافة أول مركز."
+            action={<Button onClick={() => setAddOpen(true)}>إضافة عميل</Button>}
+          />
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <Th>العيادة</Th>
+                <Th>المركز</Th>
                 <Th>اسم العميل</Th>
                 <Th>اسم المستخدم</Th>
                 <Th>الحالة</Th>
@@ -177,7 +191,13 @@ function ClinicsDashboard({ secret, onLogout }: { secret: string; onLogout: () =
                   </Td>
                   <Td>
                     <div className="flex justify-end gap-1">
-                      <Button variant="ghost" size="icon" aria-label={`إعادة تعيين كلمة مرور ${c.clinicName}`} title="إعادة تعيين كلمة المرور" onClick={() => setResetTarget(c)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`إعادة تعيين كلمة مرور ${c.clinicName}`}
+                        title="إعادة تعيين كلمة المرور"
+                        onClick={() => setResetTarget(c)}
+                      >
                         <KeyRound />
                       </Button>
                       <Button variant="outline" size="sm" onClick={() => setSuspendTarget(c)}>
@@ -206,12 +226,19 @@ function ClinicsDashboard({ secret, onLogout }: { secret: string; onLogout: () =
         open={!!suspendTarget}
         onOpenChange={(v) => !v && setSuspendTarget(null)}
         title={suspendTarget?.isActive ? `إيقاف "${suspendTarget?.clinicName}"؟` : `تفعيل "${suspendTarget?.clinicName}"؟`}
-        description={suspendTarget?.isActive ? "يفقد كل مستخدمي هذه العيادة القدرة على تسجيل الدخول فورًا." : "يستعيد مستخدمو هذه العيادة القدرة على تسجيل الدخول."}
+        description={
+          suspendTarget?.isActive
+            ? "يفقد كل مستخدمي هذا المركز القدرة على تسجيل الدخول فورًا."
+            : "يستعيد مستخدمو هذا المركز القدرة على تسجيل الدخول."
+        }
         confirmLabel={suspendTarget?.isActive ? "إيقاف" : "تفعيل"}
         danger={suspendTarget?.isActive}
         onConfirm={async () => {
           const next = !suspendTarget!.isActive;
-          await platformFetch(secret, `/api/platform/clinics/${suspendTarget!.id}/suspend`, { method: "POST", body: JSON.stringify({ active: next }) });
+          await platformFetch(secret, `/api/platform/clinics/${suspendTarget!.id}/suspend`, {
+            method: "POST",
+            body: JSON.stringify({ active: next }),
+          });
           toast.success(next ? "تم التفعيل" : "تم الإيقاف");
           setSuspendTarget(null);
           load();
@@ -271,11 +298,14 @@ function AddClientDialog({
     setError(null);
     setBusy(true);
     try {
-      const data = await platformFetch(secret, "/api/platform/provision-clinic", { method: "POST", body: JSON.stringify({ clientName, clinicName, username }) });
+      const data = await platformFetch(secret, "/api/platform/provision-clinic", {
+        method: "POST",
+        body: JSON.stringify({ clientName, clinicName, username }),
+      });
       onOpenChange(false);
       onCreated(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذّر إنشاء العيادة");
+      setError(err instanceof Error ? err.message : "تعذّر إنشاء المركز");
     } finally {
       setBusy(false);
     }
@@ -287,7 +317,7 @@ function AddClientDialog({
         <form onSubmit={onSubmit} noValidate>
           <DialogHeader>
             <DialogTitle>إضافة عميل</DialogTitle>
-            <DialogDescription>ينشئ عيادة جديدة معزولة وأول حساب مدير لها.</DialogDescription>
+            <DialogDescription>ينشئ مركزًا جديدًا وأول حساب مدير له.</DialogDescription>
           </DialogHeader>
           <div className="mt-4 space-y-4">
             {error ? (
@@ -298,11 +328,18 @@ function AddClientDialog({
             <Field label="اسم العميل" htmlFor="p-client" required>
               <Input id="p-client" autoFocus value={clientName} onChange={(e) => setClientName(e.target.value)} />
             </Field>
-            <Field label="اسم العيادة" htmlFor="p-clinic" required>
+            <Field label="اسم المركز" htmlFor="p-clinic" required>
               <Input id="p-clinic" value={clinicName} onChange={(e) => setClinicName(e.target.value)} />
             </Field>
             <Field label="اسم مستخدم المدير" htmlFor="p-username" required hint="حروف/أرقام إنجليزية فقط، بدون مسافات">
-              <Input id="p-username" dir="ltr" className="text-start" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
+              <Input
+                id="p-username"
+                dir="ltr"
+                className="text-start"
+                autoComplete="off"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+              />
             </Field>
           </div>
           <DialogFooter className="mt-4">
@@ -310,7 +347,7 @@ function AddClientDialog({
               تراجع
             </Button>
             <Button type="submit" loading={busy}>
-              إنشاء العيادة
+              إنشاء المركز
             </Button>
           </DialogFooter>
         </form>
@@ -329,7 +366,9 @@ function TempPasswordDialog({ temp, onClose }: { temp: TempPassword | null; onCl
             أعطها للعميل مع اسم المستخدم <span className="num font-medium">{temp?.username}</span>. لن تظهر مرة أخرى.
           </DialogDescription>
         </DialogHeader>
-        <p className="num mt-4 w-full rounded-lg bg-muted py-4 text-center text-2xl font-bold tracking-widest">{temp?.password}</p>
+        <p className="num mt-4 w-full rounded-lg bg-muted py-4 text-center text-2xl font-bold tracking-widest">
+          {temp?.password}
+        </p>
         <DialogFooter>
           <Button
             variant="outline"

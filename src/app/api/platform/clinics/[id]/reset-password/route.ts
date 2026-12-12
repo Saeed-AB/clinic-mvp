@@ -14,7 +14,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   const { data: profile, error: findErr } = await admin
     .from("profiles")
     .select("id, username")
-    .eq("clinic_id", id)
+    .eq("center_id", id)
     .eq("role", "admin")
     .order("created_at", { ascending: true })
     .limit(1)

@@ -63,6 +63,7 @@ export interface Patient {
 }
 
 export interface Visit {
+  clinicId?: string;
   id: string;
   number: number;
   patientId: string;
@@ -225,6 +226,8 @@ export interface DashboardData {
 }
 
 export interface DailyClosing {
+  byClinic?: { name: string; visits: number; services: number; paid: number }[];
+  settlements?: number;
   date: string;
   visitsCount: number;
   servicesTotal: number;

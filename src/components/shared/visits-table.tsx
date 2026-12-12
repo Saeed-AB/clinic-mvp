@@ -78,7 +78,7 @@ export function VisitsTable({
               <Th>الوقت</Th>
               <Th>رقم الملف</Th>
               <Th>الاسم</Th>
-              <Th>الطبيب</Th>
+              <Th>العيادة / الطبيب</Th>
               <Th>الحالة</Th>
               {!compact ? (
                 <>
@@ -214,7 +214,10 @@ export function VisitsTable({
                   onRowClick(r.id);
                 }
               }}
-              className={cn("flex items-center gap-3 px-4 py-3 hover:bg-muted/60", r.status === "open" && "bg-open-soft/50 shadow-[inset_-3px_0_0_var(--color-open)]")}
+              className={cn(
+                "flex items-center gap-3 px-4 py-3 hover:bg-muted/60",
+                r.status === "open" && "bg-open-soft/50 shadow-[inset_-3px_0_0_var(--color-open)]",
+              )}
             >
               {r.queueNo != null ? (
                 <div className="flex flex-col items-center gap-0.5">
@@ -253,7 +256,9 @@ export function VisitsTable({
               ) : null}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className={cn("truncate font-medium", r.status === "cancelled" && "text-muted-foreground line-through")}>{r.patientName}</span>
+                  <span className={cn("truncate font-medium", r.status === "cancelled" && "text-muted-foreground line-through")}>
+                    {r.patientName}
+                  </span>
                   <VisitStatusBadge status={r.status} />
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">

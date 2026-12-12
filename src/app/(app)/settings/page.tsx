@@ -30,9 +30,11 @@ import { cn } from "@/lib/utils";
 import { useDrawers } from "@/stores/drawers";
 import { useSession } from "@/stores/session";
 
-type Tab = "clinic" | "services" | "doctors" | "methods" | "users";
+import { CenterSettings } from "@/components/center-settings";
+type Tab = "units" | "clinic" | "services" | "doctors" | "methods" | "users";
 const TABS: { value: Tab; label: string }[] = [
-  { value: "clinic", label: "إعدادات العيادة" },
+  { value: "clinic", label: "إعدادات المركز" },
+  { value: "units", label: "العيادات والأقسام" },
   { value: "services", label: "الخدمات" },
   { value: "doctors", label: "الأطباء" },
   { value: "methods", label: "طرق الدفع" },
@@ -49,13 +51,18 @@ function SettingsView() {
   return (
     <div className="space-y-5">
       <PageHeader title="الإعدادات" description="كل القوائم فيها إضافة وتعديل وإيقاف، بدون حذف، حتى لا تتأثر البيانات القديمة." />
-      <SimpleTabs value={tab} onChange={(v) => router.replace(v === "clinic" ? pathname : `${pathname}?tab=${v}`, { scroll: false })} items={TABS} />
+      <SimpleTabs
+        value={tab}
+        onChange={(v) => router.replace(v === "clinic" ? pathname : `${pathname}?tab=${v}`, { scroll: false })}
+        items={TABS}
+      />
       {loading && !data ? (
         <LoadingRows rows={6} />
       ) : error && !data ? (
         <ErrorState message={error} onRetry={reload} />
       ) : data ? (
         <>
+          <CenterSettings tab={tab} />
           {tab === "clinic" ? <ClinicTab data={data} /> : null}
           {tab === "services" ? <ServicesTab data={data} /> : null}
           {tab === "doctors" ? <DoctorsTab data={data} /> : null}
@@ -89,7 +96,7 @@ function ClinicTab({ data }: { data: Settings }) {
   }, [dirty]);
 
   async function save() {
-    if (!form.name.trim()) return setErr("اسم العيادة مطلوب");
+    if (!form.name.trim()) return setErr("اسم المركز مطلوب");
     setBusy(true);
     setErr(null);
     try {
@@ -100,7 +107,7 @@ function ClinicTab({ data }: { data: Settings }) {
         currency: form.currency,
         fileNumberStart: Number(form.fileNumberStart),
       });
-      toast.success("تم حفظ إعدادات العيادة");
+      toast.success("تم حفظ إعدادات المركز");
       bump();
     } catch (e) {
       setErr(errorMessage(e));
@@ -111,7 +118,7 @@ function ClinicTab({ data }: { data: Settings }) {
 
   return (
     <Card>
-      <CardHeader title="إعدادات العيادة" description="الاسم والعنوان والهاتف تظهر في الطباعة" />
+      <CardHeader title="إعدادات المركز" description="الاسم والعنوان والهاتف تظهر في الطباعة" />
       <form
         className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5"
         onSubmit={(e) => {
@@ -119,15 +126,25 @@ function ClinicTab({ data }: { data: Settings }) {
           save();
         }}
       >
-        {err ? <p role="alert" className="rounded-lg bg-debt-soft px-3 py-2 text-sm text-debt sm:col-span-2">{err}</p> : null}
-        <Field label="اسم العيادة" htmlFor="c-name" required className="sm:col-span-2">
+        {err ? (
+          <p role="alert" className="rounded-lg bg-debt-soft px-3 py-2 text-sm text-debt sm:col-span-2">
+            {err}
+          </p>
+        ) : null}
+        <Field label="اسم المركز" htmlFor="c-name" required className="sm:col-span-2">
           <Input id="c-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </Field>
         <Field label="العنوان" htmlFor="c-address">
           <Input id="c-address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
         </Field>
         <Field label="الهاتف" htmlFor="c-phone">
-          <Input id="c-phone" dir="ltr" className="num text-start" value={form.phone} onChange={(e) => setForm({ ...form, phone: toLatinDigits(e.target.value) })} />
+          <Input
+            id="c-phone"
+            dir="ltr"
+            className="num text-start"
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: toLatinDigits(e.target.value) })}
+          />
         </Field>
         <Field label="العملة الأساسية" htmlFor="c-currency" hint="تُحفظ العملة مع كل عملية مالية">
           <Select value={form.currency} onValueChange={(v) => setForm({ ...form, currency: v as Currency })}>
@@ -144,7 +161,11 @@ function ClinicTab({ data }: { data: Settings }) {
           </Select>
         </Field>
         <Field label="رقم بداية ملفات المرضى" htmlFor="c-start" hint="المرضى الجدد يأخذون الرقم التالي لأكبر رقم موجود">
-          <MoneyInput id="c-start" value={form.fileNumberStart} onChange={(e) => setForm({ ...form, fileNumberStart: e.target.value })} />
+          <MoneyInput
+            id="c-start"
+            value={form.fileNumberStart}
+            onChange={(e) => setForm({ ...form, fileNumberStart: e.target.value })}
+          />
         </Field>
         <div className="flex items-center gap-3 sm:col-span-2">
           <Button type="submit" loading={busy} disabled={!dirty}>
@@ -178,7 +199,11 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
   resource: SettingsResource;
   items: T[];
   columns: { header: string; cell: (item: T) => ReactNode; className?: string }[];
-  renderForm: (form: Record<string, string | boolean>, set: (k: string, v: string | boolean) => void, isNew: boolean) => ReactNode;
+  renderForm: (
+    form: Record<string, string | boolean>,
+    set: (k: string, v: string | boolean) => void,
+    isNew: boolean,
+  ) => ReactNode;
   emptyForm: Record<string, string | boolean>;
   toForm: (item: T) => Record<string, string | boolean>;
   validate: (form: Record<string, string | boolean>, isNew: boolean) => string | null;
@@ -241,8 +266,18 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
       />
       {items.length > 5 ? (
         <div className="relative border-b border-border px-4 py-2.5">
-          <Search className="pointer-events-none absolute top-1/2 start-7 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input type="search" aria-label="بحث بالاسم" placeholder="بحث بالاسم" className="ps-9" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Search
+            className="pointer-events-none absolute top-1/2 start-7 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            type="search"
+            aria-label="بحث بالاسم"
+            placeholder="بحث بالاسم"
+            className="ps-9"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
         </div>
       ) : null}
       <Table>
@@ -298,7 +333,7 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
       <Sheet open={editing !== null} onOpenChange={(v) => !v && !busy && setEditing(null)}>
         <SheetContent busy={busy}>
           <SheetHeader>
-            <SheetTitle>{isNew ? addLabel : `تعديل: ${editing && editing !== "new" ? editing.name : ""}`}</SheetTitle>
+            <SheetTitle>{isNew ? addLabel : `تعديل: ${editing && typeof editing !== "string" ? editing.name : ""}`}</SheetTitle>
             <SheetDescription className="sr-only">نموذج إضافة أو تعديل</SheetDescription>
           </SheetHeader>
           <SheetBody>
@@ -309,7 +344,11 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
                 save();
               }}
             >
-              {err ? <p role="alert" className="rounded-lg bg-debt-soft px-3 py-2 text-sm text-debt">{err}</p> : null}
+              {err ? (
+                <p role="alert" className="rounded-lg bg-debt-soft px-3 py-2 text-sm text-debt">
+                  {err}
+                </p>
+              ) : null}
               {renderForm(form, (k, v) => setForm((f) => ({ ...f, [k]: v })), isNew)}
               <button type="submit" hidden />
             </form>
@@ -337,34 +376,31 @@ function ServicesTab({ data }: { data: Settings }) {
       columns={[
         {
           header: "الخدمة",
-          cell: (s) => (
-            <span className="font-medium">
-              {s.name}
-              {s.isEntryFee ? <Badge className="ms-2 bg-primary-soft text-primary">رسوم دخول</Badge> : null}
-            </span>
-          ),
+          cell: (s) => <span className="font-medium">{s.name}</span>,
         },
         { header: "السعر الافتراضي", cell: (s) => <Money value={s.defaultPrice} currency={currency} /> },
       ]}
       emptyForm={{ name: "", defaultPrice: "", isEntryFee: false }}
       toForm={(s) => ({ name: s.name, defaultPrice: String(s.defaultPrice), isEntryFee: s.isEntryFee, active: s.active })}
       validate={(f) => (!String(f.name).trim() ? "اسم الخدمة مطلوب" : f.defaultPrice === "" ? "السعر الافتراضي مطلوب" : null)}
-      toPayload={(f) => ({ name: f.name, defaultPrice: Number(f.defaultPrice), isEntryFee: !!f.isEntryFee, ...(f.active !== undefined ? { active: f.active } : {}) })}
+      toPayload={(f) => ({
+        name: f.name,
+        defaultPrice: Number(f.defaultPrice),
+        ...(f.active !== undefined ? { active: f.active } : {}),
+      })}
       renderForm={(f, set) => (
         <>
           <Field label="اسم الخدمة" htmlFor="svc-name" required>
             <Input id="svc-name" autoFocus value={String(f.name)} onChange={(e) => set("name", e.target.value)} />
           </Field>
           <Field label="السعر الافتراضي" htmlFor="svc-price" required>
-            <MoneyInput id="svc-price" value={String(f.defaultPrice)} suffix={CURRENCY_LABEL[currency]} onChange={(e) => set("defaultPrice", e.target.value)} />
+            <MoneyInput
+              id="svc-price"
+              value={String(f.defaultPrice)}
+              suffix={CURRENCY_LABEL[currency]}
+              onChange={(e) => set("defaultPrice", e.target.value)}
+            />
           </Field>
-          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
-            <input type="checkbox" className="mt-1 size-4 accent-[var(--color-primary)]" checked={!!f.isEntryFee} onChange={(e) => set("isEntryFee", e.target.checked)} />
-            <span>
-              <span className="block text-sm font-medium">رسوم دخول</span>
-              <span className="text-xs text-muted-foreground">تنضاف تلقائيًا مع كل زيارة. خدمة واحدة فقط تكون رسوم دخول، واختيارها يلغي السابقة.</span>
-            </span>
-          </label>
         </>
       )}
     />
@@ -390,7 +426,13 @@ function DoctorsTab({ data }: { data: Settings }) {
       renderForm={(f, set) => (
         <>
           <Field label="اسم الطبيب" htmlFor="doc-name" required>
-            <Input id="doc-name" autoFocus value={String(f.name)} onChange={(e) => set("name", e.target.value)} placeholder="د. ..." />
+            <Input
+              id="doc-name"
+              autoFocus
+              value={String(f.name)}
+              onChange={(e) => set("name", e.target.value)}
+              placeholder="د. ..."
+            />
           </Field>
           <Field label="التخصص" htmlFor="doc-spec">
             <Input id="doc-spec" value={String(f.specialty)} onChange={(e) => set("specialty", e.target.value)} />
@@ -405,7 +447,7 @@ function MethodsTab({ data }: { data: Settings }) {
   return (
     <ListTab
       title="طرق الدفع"
-      description="أضف أسماء المحافظ الإلكترونية اللي تستخدمها العيادة، كل محفظة كطريقة دفع مستقلة."
+      description="أضف أسماء المحافظ الإلكترونية اللي تستخدمها المركز، كل محفظة كطريقة دفع مستقلة."
       addLabel="إضافة طريقة دفع"
       resource="payment-methods"
       items={data.paymentMethods}
@@ -446,7 +488,14 @@ function UsersTab({ data }: { data: Settings }) {
             ),
           },
           { header: "اسم المستخدم", cell: (u) => <span className="num">{u.username}</span>, className: "max-sm:hidden" },
-          { header: "الصلاحية", cell: (u) => <Badge className={u.role === "admin" ? "bg-primary-soft text-primary" : "bg-muted text-muted-foreground"}>{ROLE_LABEL[u.role]}</Badge> },
+          {
+            header: "الصلاحية",
+            cell: (u) => (
+              <Badge className={u.role === "admin" ? "bg-primary-soft text-primary" : "bg-muted text-muted-foreground"}>
+                {ROLE_LABEL[u.role]}
+              </Badge>
+            ),
+          },
         ]}
         emptyForm={{ name: "", username: "", role: "receptionist", password: "" }}
         toForm={(u) => ({ name: u.name, username: u.username, role: u.role, active: u.active })}
@@ -467,7 +516,13 @@ function UsersTab({ data }: { data: Settings }) {
           ...(isNew ? { password: f.password } : {}),
         })}
         extraActions={(u) => (
-          <Button variant="ghost" size="icon" aria-label={`إعادة تعيين كلمة مرور ${u.name}`} title="إعادة تعيين كلمة المرور" onClick={() => setReset({ id: u.id, name: u.name })}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`إعادة تعيين كلمة مرور ${u.name}`}
+            title="إعادة تعيين كلمة المرور"
+            onClick={() => setReset({ id: u.id, name: u.name })}
+          >
             <KeyRound />
           </Button>
         )}
@@ -477,7 +532,13 @@ function UsersTab({ data }: { data: Settings }) {
               <Input id="u-name" autoFocus value={String(f.name)} onChange={(e) => set("name", e.target.value)} />
             </Field>
             <Field label="اسم المستخدم" htmlFor="u-username" required hint="حروف إنجليزية وأرقام">
-              <Input id="u-username" dir="ltr" className="text-start" value={String(f.username)} onChange={(e) => set("username", e.target.value)} />
+              <Input
+                id="u-username"
+                dir="ltr"
+                className="text-start"
+                value={String(f.username)}
+                onChange={(e) => set("username", e.target.value)}
+              />
             </Field>
             <Field label="الصلاحية" htmlFor="u-role" required>
               <Select value={String(f.role)} onValueChange={(v) => set("role", v)}>
@@ -492,7 +553,14 @@ function UsersTab({ data }: { data: Settings }) {
             </Field>
             {isNew ? (
               <Field label="كلمة المرور" htmlFor="u-pass" required hint="6 أحرف على الأقل">
-                <Input id="u-pass" type="text" dir="ltr" className="text-start" value={String(f.password)} onChange={(e) => set("password", e.target.value)} />
+                <Input
+                  id="u-pass"
+                  type="text"
+                  dir="ltr"
+                  className="text-start"
+                  value={String(f.password)}
+                  onChange={(e) => set("password", e.target.value)}
+                />
               </Field>
             ) : null}
           </>
@@ -515,7 +583,9 @@ function UsersTab({ data }: { data: Settings }) {
             <DialogTitle>كلمة المرور المؤقتة</DialogTitle>
             <DialogDescription>أعطها لـ {temp?.name ?? ""}. لن تظهر مرة أخرى.</DialogDescription>
           </DialogHeader>
-          <p className="num mt-4 w-full rounded-lg bg-muted py-4 text-center text-2xl font-bold tracking-widest">{temp?.password}</p>
+          <p className="num mt-4 w-full rounded-lg bg-muted py-4 text-center text-2xl font-bold tracking-widest">
+            {temp?.password}
+          </p>
           <DialogFooter>
             <Button
               variant="outline"
@@ -544,7 +614,9 @@ function DemoReset() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="font-medium">النسخة التجريبية</p>
-          <p className="text-sm text-muted-foreground">إرجاع كل البيانات الوهمية لحالتها الأصلية. يختفي هذا القسم عند ربط قاعدة البيانات.</p>
+          <p className="text-sm text-muted-foreground">
+            إرجاع كل البيانات الوهمية لحالتها الأصلية. يختفي هذا القسم عند ربط قاعدة البيانات.
+          </p>
         </div>
         <Button variant="outline" onClick={() => setOpen(true)}>
           <RotateCcw /> إعادة ضبط البيانات التجريبية

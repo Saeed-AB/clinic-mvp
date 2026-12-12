@@ -10,17 +10,24 @@ export async function GET(req: NextRequest) {
 
   const admin = createSupabaseAdminClient();
   const [{ data: clinics, error: clinicsErr }, { data: admins, error: adminsErr }] = await Promise.all([
-    admin.from("clinics").select("id, name, created_at").order("created_at", { ascending: false }),
-    admin.from("profiles").select("id, clinic_id, full_name, username, is_active, created_at").eq("role", "admin").order("created_at", { ascending: true }),
+    admin.from("centers").select("id, name, created_at").order("created_at", { ascending: false }),
+    admin
+      .from("profiles")
+      .select("id, center_id, full_name, username, is_active, created_at")
+      .eq("role", "admin")
+      .order("created_at", { ascending: true }),
   ]);
   if (clinicsErr || adminsErr) {
-    return NextResponse.json({ error: { message: clinicsErr?.message ?? adminsErr?.message ?? "تعذّر تحميل العملاء" } }, { status: 500 });
+    return NextResponse.json(
+      { error: { message: clinicsErr?.message ?? adminsErr?.message ?? "تعذّر تحميل العملاء" } },
+      { status: 500 },
+    );
   }
 
   // أول حساب admin أُنشئ لكل عيادة (نفس الحساب الذي يُنشأ عند التزويد)
   const firstAdminByClinic = new Map<string, (typeof admins)[number]>();
   for (const p of admins ?? []) {
-    if (!firstAdminByClinic.has(p.clinic_id)) firstAdminByClinic.set(p.clinic_id, p);
+    if (!firstAdminByClinic.has(p.center_id)) firstAdminByClinic.set(p.center_id, p);
   }
 
   const data = (clinics ?? []).map((c) => {

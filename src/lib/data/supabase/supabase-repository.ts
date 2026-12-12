@@ -1,15 +1,10 @@
+import { centerData } from "./center";
 // تنفيذ الـ Repository فوق Supabase الحقيقي. الحسابات المالية البحتة من lib/domain (نفس الكود
 // المستخدم مع MockRepository)، والقواعد الحساسة (الصلاحيات، منع الحذف، التسلسل) داخل دوال RPC
 // في القاعدة نفسها — هذا الملف ينسّق النداءات ويحوّل الأشكال فقط، لا يعيد تنفيذ القواعد.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import {
-  clampDiscount,
-  countsInBalance,
-  paymentsTotal,
-  servicesTotal,
-  visitTotal,
-} from "../../domain/balance";
+import { clampDiscount, countsInBalance, paymentsTotal, servicesTotal, visitTotal } from "../../domain/balance";
 import { ageFromBirthYear, diffDays, todayAden } from "../../domain/dates";
 import type {
   BalanceIndicator,
@@ -49,11 +44,7 @@ import {
   type VisitFilter,
   type VisitInput,
 } from "../repository";
-import {
-  createSupabaseAdminClient,
-  generateTemporaryPassword,
-  usernameToEmail,
-} from "./admin-client";
+import { createSupabaseAdminClient, generateTemporaryPassword, usernameToEmail } from "./admin-client";
 import type { Database } from "./database.types";
 
 type DB = Database;
@@ -93,8 +84,15 @@ function assertNoError<T>(res: { data: T; error: { message?: string; code?: stri
   return res.data;
 }
 
-function mapClinic(r: Row<"clinics">): Clinic {
-  return { id: r.id, name: r.name, address: r.address, phone: r.phone, currency: r.base_currency, fileNumberStart: r.file_number_start };
+function mapClinic(r: Row<"centers">): Clinic {
+  return {
+    id: r.id,
+    name: r.name,
+    address: r.address,
+    phone: r.phone,
+    currency: r.base_currency,
+    fileNumberStart: r.file_number_start,
+  };
 }
 
 function mapDoctor(r: Row<"doctors">): Doctor {
@@ -151,7 +149,8 @@ function mapVisit(r: Row<"visits">): Visit {
     id: r.id,
     number: r.visit_no,
     patientId: r.patient_id,
-    doctorId: r.doctor_id,
+    clinicId: r.clinic_id,
+    doctorId: r.doctor_id ?? "",
     date: r.visit_date,
     status: r.status,
     discount: r.discount_amount,
@@ -220,8 +219,8 @@ export class SupabaseRepository implements Repository {
   // ———— عيادة وقوائم مرجعية ————
 
   private clinicCache: Clinic | null = null;
-  private async getClinicRow(): Promise<Row<"clinics">> {
-    const { data, error } = await this.db.from("clinics").select("*").single();
+  private async getClinicRow(): Promise<Row<"centers">> {
+    const { data, error } = await this.db.from("centers").select("*").single();
     if (error || !data) throw toAppError(error ?? { message: "NOT_FOUND:تعذر العثور على بيانات العيادة" });
     return data;
   }
@@ -278,13 +277,15 @@ export class SupabaseRepository implements Repository {
   }
 
   async getLookups(): Promise<Lookups> {
-    const [clinicRow, doctors, services, methods] = await Promise.all([
+    const [clinicRow, doctors, services, methods, center] = await Promise.all([
       this.getClinicRow(),
       this.getDoctorRows(),
       this.getServiceRows(),
       this.getMethodRows(),
+      centerData(this.db),
     ]);
     return {
+      center,
       clinic: mapClinic(clinicRow),
       doctors: doctors.map(mapDoctor),
       services: services.map(mapService),
@@ -299,7 +300,9 @@ export class SupabaseRepository implements Repository {
     const agg = await this.db.rpc("dashboard", { p_date: date });
     const visitsRows = await this.db.from("visits").select("*").eq("visit_date", date);
     const data = assertNoError(agg) as {
-      visitsCount: number; openCount: number; collected: number;
+      visitsCount: number;
+      openCount: number;
+      collected: number;
       admin?: { totalDebts: number; debtorsCount: number };
     };
     const rows = await this.toVisitRows(visitsRows.data ?? []);
@@ -323,8 +326,14 @@ export class SupabaseRepository implements Repository {
     const ids = rows.map((v) => v.id);
     const { data: totals } = await this.db.from("visit_totals").select("*").in("visit_id", ids);
     const { data: pays } = await this.db.from("payments").select("*").in("visit_id", ids).eq("is_cancelled", false);
-    const { data: patients } = await this.db.from("patients").select("*").in("id", rows.map((v) => v.patient_id));
-    const totalsMap = new Map<string, { total: number }>((totals ?? []).map((t: { visit_id: string; total: number }) => [t.visit_id, t]));
+    const { data: patients } = await this.db
+      .from("patients")
+      .select("*")
+      .in(
+        "id",
+        rows.map((v) => v.patient_id),
+      );
+    const totalsMap = new Map<string, { total: number }>((totals ?? []).map((t) => [t.visit_id ?? "", { total: t.total ?? 0 }]));
     const paidMap = new Map<string, number>();
     for (const p of pays ?? []) paidMap.set(p.visit_id!, (paidMap.get(p.visit_id!) ?? 0) + p.amount);
     const patMap = new Map<string, Row<"patients">>((patients ?? []).map((p: Row<"patients">) => [p.id, p]));
@@ -332,12 +341,13 @@ export class SupabaseRepository implements Repository {
     // ترتيب الدور: يُحسب من كل زيارات اليوم (هذا الطابور) قبل أي فلترة بحث أو تصفّح صفحات،
     // فيبقى ثابتًا وصحيحًا مهما كان البحث الحالي أو رقم الصفحة المعروضة.
     const queueNoMap = new Map<string, number>();
+    const units = await this.db.from("clinics").select("id,name");
     const byDoctor = new Map<string, Row<"visits">[]>();
     for (const v of rows) {
       if (v.status !== "scheduled" && v.status !== "open") continue;
-      const arr = byDoctor.get(v.doctor_id) ?? [];
+      const arr = byDoctor.get(v.clinic_id) ?? [];
       arr.push(v);
-      byDoctor.set(v.doctor_id, arr);
+      byDoctor.set(v.clinic_id, arr);
     }
     for (const arr of byDoctor.values()) {
       arr.sort((a, b) => a.queue_position - b.queue_position);
@@ -359,8 +369,14 @@ export class SupabaseRepository implements Repository {
         patientId: v.patient_id,
         patientName: pat?.full_name ?? "—",
         fileNumber: pat?.file_number ?? 0,
-        doctorId: v.doctor_id,
-        doctorName: await this.doctorName(v.doctor_id),
+        doctorId: v.doctor_id ?? "",
+        doctorName:
+          [
+            (units.data?.length ?? 0) > 1 ? units.data?.find((k) => k.id === v.clinic_id)?.name : null,
+            v.doctor_id ? await this.doctorName(v.doctor_id) : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || "—",
         total,
         paid,
         remaining: total - paid,
@@ -465,9 +481,17 @@ export class SupabaseRepository implements Repository {
   async getLedger(patientId: string): Promise<LedgerEntry[]> {
     const res = await this.db.rpc("patient_ledger", { p_patient_id: patientId });
     const rows = assertNoError(res) as {
-      id: string; entry_date: string; entry_type: LedgerEntry["type"]; doctor_name: string | null;
-      details: string; debit: number; credit: number; balance_after: number;
-      cancelled: boolean; cancel_reason: string | null; visit_id: string | null;
+      id: string;
+      entry_date: string;
+      entry_type: LedgerEntry["type"];
+      doctor_name: string | null;
+      details: string;
+      debit: number;
+      credit: number;
+      balance_after: number;
+      cancelled: boolean;
+      cancel_reason: string | null;
+      visit_id: string | null;
     }[];
     return rows.map((r) => ({
       id: r.id,
@@ -485,15 +509,22 @@ export class SupabaseRepository implements Repository {
   }
 
   async addOpeningBalance(_actor: Actor, patientId: string, input: { amount: number; note?: string | null }) {
-    const res = await this.db.rpc("add_opening_balance", { p_patient_id: patientId, p_amount: input.amount, p_note: input.note ?? undefined });
+    const res = await this.db.rpc("add_opening_balance", {
+      p_patient_id: patientId,
+      p_amount: input.amount,
+      p_note: input.note ?? undefined,
+    });
     assertNoError(res);
     return this.getPatient(patientId);
   }
 
   async addSettlement(_actor: Actor, patientId: string, input: PaymentInput) {
     const res = await this.db.rpc("add_settlement", {
-      p_patient_id: patientId, p_amount: input.amount, p_method_id: input.methodId,
-      p_receipt_no: input.receiptNo ?? undefined, p_note: input.note ?? undefined,
+      p_patient_id: patientId,
+      p_amount: input.amount,
+      p_method_id: input.methodId,
+      p_receipt_no: input.receiptNo ?? undefined,
+      p_note: input.note ?? undefined,
     });
     assertNoError(res);
     return this.getPatient(patientId);
@@ -517,8 +548,11 @@ export class SupabaseRepository implements Repository {
 
   async editSettlement(_actor: Actor, paymentId: string, input: PaymentInput) {
     const res = await this.db.rpc("edit_settlement_payment", {
-      p_payment_id: paymentId, p_amount: input.amount, p_method_id: input.methodId,
-      p_receipt_no: input.receiptNo ?? undefined, p_note: input.note ?? undefined,
+      p_payment_id: paymentId,
+      p_amount: input.amount,
+      p_method_id: input.methodId,
+      p_receipt_no: input.receiptNo ?? undefined,
+      p_note: input.note ?? undefined,
     });
     const patientId = assertNoError(res) as unknown as string;
     return this.getPatient(patientId);
@@ -528,11 +562,17 @@ export class SupabaseRepository implements Repository {
 
   async listVisits(filter: VisitFilter) {
     let query = this.db.from("visits").select("*").eq("visit_date", filter.date);
-    if (filter.status) query = query.eq("status", filter.status);
-    if (filter.doctorId) query = query.eq("doctor_id", filter.doctorId);
-    const { data, error } = await query;
+    if (filter.clinicId) query = query.eq("clinic_id", filter.clinicId);
+
+    const { data: all, error } = await query;
     if (error) throw toAppError(error);
-    let rows = (await this.toVisitRows(data ?? [])).sort((a, b) => a.time.localeCompare(b.time));
+    const data = (all ?? []).filter(
+      (v) => (!filter.status || v.status === filter.status) && (!filter.doctorId || v.doctor_id === filter.doctorId),
+    );
+    const ids = new Set(data.map((v) => v.id));
+    let rows = (await this.toVisitRows(all ?? []))
+      .filter((v) => ids.has(v.id))
+      .sort((a, b) => (filter.clinicId ? (a.queueNo ?? Infinity) - (b.queueNo ?? Infinity) : a.time.localeCompare(b.time)));
 
     const q = filter.q?.trim();
     if (q) {
@@ -545,7 +585,11 @@ export class SupabaseRepository implements Repository {
     const dayVisitIds = (data ?? []).map((v) => v.id);
     let collected = 0;
     if (dayVisitIds.length) {
-      const { data: pays, error: payErr } = await this.db.from("payments").select("amount").eq("is_cancelled", false).in("visit_id", dayVisitIds);
+      const { data: pays, error: payErr } = await this.db
+        .from("payments")
+        .select("amount")
+        .eq("is_cancelled", false)
+        .in("visit_id", dayVisitIds);
       if (payErr) throw toAppError(payErr);
       collected = (pays ?? []).reduce((s, p) => s + p.amount, 0);
     }
@@ -568,6 +612,7 @@ export class SupabaseRepository implements Repository {
   }
 
   async createVisit(actor: Actor, input: VisitInput): Promise<VisitDetails> {
+    if (!input.clinicId) throw new AppError("VALIDATION", "اختر العيادة");
     let patientId = input.patientId ?? null;
     if (!patientId && input.newPatient) {
       const p = await this.createPatient(actor, input.newPatient);
@@ -575,18 +620,28 @@ export class SupabaseRepository implements Repository {
     }
     if (!patientId) throw new AppError("VALIDATION", "اختر المريض أو أضف مريضًا جديدًا");
 
-    const res = await this.db.rpc("create_visit", { p_patient_id: patientId, p_doctor_id: input.doctorId, p_date: input.date });
+    const res = await this.db.rpc("create_visit", {
+      p_patient_id: patientId,
+      p_clinic_id: input.clinicId,
+      p_doctor_id: input.doctorId || null,
+      p_date: input.date,
+    });
     const visit = assertNoError(res) as Row<"visits">;
 
     for (const s of input.services ?? []) {
-      assertNoError(await this.db.rpc("add_visit_service", { p_visit_id: visit.id, p_service_id: s.serviceId, p_price: s.price }));
+      assertNoError(
+        await this.db.rpc("add_visit_service", { p_visit_id: visit.id, p_service_id: s.serviceId, p_price: s.price }),
+      );
     }
     if (input.payment && input.payment.amount > 0) {
       if (visit.status !== "open") throw new AppError("VALIDATION", "الدفع يكون عند حضور المريض، وليس للزيارة المجدولة");
       assertNoError(
         await this.db.rpc("add_payment", {
-          p_visit_id: visit.id, p_amount: input.payment.amount, p_method_id: input.payment.methodId,
-          p_receipt_no: input.payment.receiptNo ?? undefined, p_note: input.payment.note ?? undefined,
+          p_visit_id: visit.id,
+          p_amount: input.payment.amount,
+          p_method_id: input.payment.methodId,
+          p_receipt_no: input.payment.receiptNo ?? undefined,
+          p_note: input.payment.note ?? undefined,
         }),
       );
     }
@@ -622,7 +677,7 @@ export class SupabaseRepository implements Repository {
       const { data: siblings } = await this.db
         .from("visits")
         .select("id, queue_position")
-        .eq("doctor_id", visit.doctorId)
+        .eq("clinic_id", visitRow.clinic_id)
         .eq("visit_date", visit.date)
         .in("status", ["scheduled", "open"]);
       const sorted = (siblings ?? []).slice().sort((a, b) => a.queue_position - b.queue_position);
@@ -673,12 +728,16 @@ export class SupabaseRepository implements Repository {
   }
 
   async addVisitService(_actor: Actor, visitId: string, input: { serviceId: string; price: number }) {
-    assertNoError(await this.db.rpc("add_visit_service", { p_visit_id: visitId, p_service_id: input.serviceId, p_price: input.price }));
+    assertNoError(
+      await this.db.rpc("add_visit_service", { p_visit_id: visitId, p_service_id: input.serviceId, p_price: input.price }),
+    );
     return this.details(visitId);
   }
 
   async updateVisitService(_actor: Actor, visitId: string, serviceRowId: string, input: { price: number }) {
-    assertNoError(await this.db.rpc("update_visit_service_price", { p_visit_id: visitId, p_row_id: serviceRowId, p_price: input.price }));
+    assertNoError(
+      await this.db.rpc("update_visit_service_price", { p_visit_id: visitId, p_row_id: serviceRowId, p_price: input.price }),
+    );
     return this.details(visitId);
   }
 
@@ -695,8 +754,11 @@ export class SupabaseRepository implements Repository {
   async addVisitPayment(_actor: Actor, visitId: string, input: PaymentInput) {
     assertNoError(
       await this.db.rpc("add_payment", {
-        p_visit_id: visitId, p_amount: input.amount, p_method_id: input.methodId,
-        p_receipt_no: input.receiptNo ?? undefined, p_note: input.note ?? undefined,
+        p_visit_id: visitId,
+        p_amount: input.amount,
+        p_method_id: input.methodId,
+        p_receipt_no: input.receiptNo ?? undefined,
+        p_note: input.note ?? undefined,
       }),
     );
     return this.details(visitId);
@@ -717,8 +779,13 @@ export class SupabaseRepository implements Repository {
     const { data, error } = await this.db.from("patients_overview").select("*").eq("indicator", kind);
     if (error) throw toAppError(error);
     const all: DebtorRow[] = (data ?? []).map((r) => ({
-      patientId: r.id!, fileNumber: r.file_number!, name: r.full_name!, phone: r.phone,
-      balance: Number(r.balance ?? 0), lastVisit: r.last_visit, lastPayment: r.last_payment,
+      patientId: r.id!,
+      fileNumber: r.file_number!,
+      name: r.full_name!,
+      phone: r.phone,
+      balance: Number(r.balance ?? 0),
+      lastVisit: r.last_visit,
+      lastPayment: r.last_payment,
     }));
     const total = all.reduce((s, r) => s + r.balance, 0);
     const count = all.length;
@@ -727,7 +794,9 @@ export class SupabaseRepository implements Repository {
     const q = filter.q?.trim();
     if (q) {
       const digits = q.replace(/[^\d]/g, "");
-      list = list.filter((r) => String(r.fileNumber) === digits || (digits.length >= 4 && (r.phone ?? "").includes(digits)) || r.name.includes(q));
+      list = list.filter(
+        (r) => String(r.fileNumber) === digits || (digits.length >= 4 && (r.phone ?? "").includes(digits)) || r.name.includes(q),
+      );
     }
     if (filter.inactiveDays) {
       const n = filter.inactiveDays;
@@ -737,11 +806,12 @@ export class SupabaseRepository implements Repository {
       });
     }
     // الديون: الأعلى مبلغًا أولًا (balance موجب). الأرصدة الدائنة: الأكبر دائنيةً أولًا (balance سالب فيُرتب تصاعديًا)
-    list = filter.sort === "oldest"
-      ? [...list].sort((a, b) => (a.lastPayment ?? "0000").localeCompare(b.lastPayment ?? "0000"))
-      : kind === "credit"
-        ? [...list].sort((a, b) => a.balance - b.balance)
-        : [...list].sort((a, b) => b.balance - a.balance);
+    list =
+      filter.sort === "oldest"
+        ? [...list].sort((a, b) => (a.lastPayment ?? "0000").localeCompare(b.lastPayment ?? "0000"))
+        : kind === "credit"
+          ? [...list].sort((a, b) => a.balance - b.balance)
+          : [...list].sort((a, b) => b.balance - a.balance);
 
     const matchCount = list.length;
     if (filter.all) return { rows: list, total, count, matchCount, page: 1, pageCount: 1 };
@@ -753,20 +823,32 @@ export class SupabaseRepository implements Repository {
 
   // ———— الإقفال اليومي ————
 
-  async getDailyClosing(date: string): Promise<DailyClosing> {
-    const res = await this.db.rpc("daily_closing", { p_date: date });
+  async getDailyClosing(date: string, clinicId?: string, doctorId?: string): Promise<DailyClosing> {
+    const res = await this.db.rpc("daily_closing", { p_date: date, p_clinic_id: clinicId, p_doctor_id: doctorId });
     const r = assertNoError(res) as {
-      date: string; visitsCount: number; servicesTotal: number; discountsTotal: number;
-      collected: number; collectedFromToday: number; collectedFromPrevious: number; newDebts: number;
+      date: string;
+      visitsCount: number;
+      servicesTotal: number;
+      discountsTotal: number;
+      collected: number;
+      collectedFromToday: number;
+      collectedFromPrevious: number;
+      newDebts: number;
       byMethod: { methodId: string; name: string; amount: number; count: number }[];
       byDoctor: { doctorId: string; name: string; visits: number; services: number }[];
       discountsByUser: { userId: string; name: string; amount: number; count: number }[];
       transactions: DailyClosing["transactions"];
+      byClinic: DailyClosing["byClinic"];
+      settlements: number;
     };
     const { data: openRows } = await this.db.from("visits").select("*").eq("visit_date", date).eq("status", "open");
-    const openVisits = await this.toVisitRows(openRows ?? []);
+    const openVisits = await this.toVisitRows(
+      (openRows ?? []).filter((v) => (!clinicId || v.clinic_id === clinicId) && (!doctorId || v.doctor_id === doctorId)),
+    );
     return {
       date: r.date,
+      byClinic: r.byClinic,
+      settlements: r.settlements,
       visitsCount: r.visitsCount,
       servicesTotal: r.servicesTotal,
       discountsTotal: r.discountsTotal,
@@ -802,7 +884,7 @@ export class SupabaseRepository implements Repository {
   }
 
   async updateClinic(_actor: Actor, input: Partial<Omit<Clinic, "id">>) {
-    const patch: Partial<Row<"clinics">> = {};
+    const patch: Partial<Row<"centers">> = {};
     if (input.name !== undefined) patch.name = input.name;
     if (input.address !== undefined) patch.address = input.address;
     if (input.phone !== undefined) patch.phone = input.phone;
@@ -812,7 +894,7 @@ export class SupabaseRepository implements Repository {
     // تحديث كل الصفوف بالخطأ)، وأيضًا نحصر التحديث بعيادة الـ actor الحالية فقط
     // بدل الاعتماد على RLS وحدها لعملية UPDATE.
     const current = await this.getClinicRow();
-    const { data, error } = await this.db.from("clinics").update(patch).eq("id", current.id).select("*").single();
+    const { data, error } = await this.db.from("centers").update(patch).eq("id", current.id).select("*").single();
     if (error || !data) throw toAppError(error ?? { message: "NOT_FOUND" });
     this.clinicCache = null;
     return mapClinic(data);
@@ -832,7 +914,7 @@ export class SupabaseRepository implements Repository {
     const clinic = await this.getClinicRow();
     const { data, error } = await this.db
       .from("services")
-      .insert({ clinic_id: clinic.id, name: input.name, default_price: input.defaultPrice, is_active: input.active ?? true })
+      .insert({ center_id: clinic.id, name: input.name, default_price: input.defaultPrice, is_active: input.active ?? true })
       .select("*")
       .single();
     if (error || !data) throw toAppError(error);
@@ -857,7 +939,7 @@ export class SupabaseRepository implements Repository {
     const clinic = await this.getClinicRow();
     const { data, error } = await this.db
       .from("doctors")
-      .insert({ clinic_id: clinic.id, name: input.name, specialty: input.specialty ?? "", is_active: input.active ?? true })
+      .insert({ center_id: clinic.id, name: input.name, specialty: input.specialty ?? "", is_active: input.active ?? true })
       .select("*")
       .single();
     if (error || !data) throw toAppError(error);
@@ -876,14 +958,17 @@ export class SupabaseRepository implements Repository {
     const clinic = await this.getClinicRow();
     const { data, error } = await this.db
       .from("payment_methods")
-      .insert({ clinic_id: clinic.id, name: input.name, is_active: input.active ?? true })
+      .insert({ center_id: clinic.id, name: input.name, is_active: input.active ?? true })
       .select("*")
       .single();
     if (error || !data) throw toAppError(error);
     return mapMethod(data);
   }
 
-  async saveUser(actor: Actor, input: { id?: string; name: string; username: string; role: "admin" | "receptionist"; active?: boolean; password?: string }) {
+  async saveUser(
+    actor: Actor,
+    input: { id?: string; name: string; username: string; role: "admin" | "receptionist"; active?: boolean; password?: string },
+  ) {
     if (input.id && input.id === actor.id && (input.active === false || input.role !== "admin")) {
       throw new AppError("CONFLICT", "لا يمكنك إيقاف حسابك أو تغيير صلاحيتك");
     }
@@ -893,7 +978,12 @@ export class SupabaseRepository implements Repository {
     if (input.id) {
       const { data, error } = await this.db
         .from("profiles")
-        .update({ full_name: input.name.trim(), username, role: input.role, ...(input.active !== undefined ? { is_active: input.active } : {}) })
+        .update({
+          full_name: input.name.trim(),
+          username,
+          role: input.role,
+          ...(input.active !== undefined ? { is_active: input.active } : {}),
+        })
         .eq("id", input.id)
         .select("*")
         .single();
@@ -909,10 +999,20 @@ export class SupabaseRepository implements Repository {
       password: input.password,
       email_confirm: true,
     });
-    if (createErr || !created?.user) throw toAppError({ message: createErr?.message?.includes("already") ? "CONFLICT:اسم المستخدم مستخدم مسبقًا" : createErr?.message });
+    if (createErr || !created?.user)
+      throw toAppError({
+        message: createErr?.message?.includes("already") ? "CONFLICT:اسم المستخدم مستخدم مسبقًا" : createErr?.message,
+      });
     const { data: profile, error: profileErr } = await admin
       .from("profiles")
-      .insert({ id: created.user.id, clinic_id: clinic.id, full_name: input.name.trim(), username, role: input.role, is_active: input.active ?? true })
+      .insert({
+        id: created.user.id,
+        center_id: clinic.id,
+        full_name: input.name.trim(),
+        username,
+        role: input.role,
+        is_active: input.active ?? true,
+      })
       .select("*")
       .single();
     if (profileErr || !profile) throw toAppError(profileErr);
@@ -971,7 +1071,7 @@ export class SupabaseRepository implements Repository {
   async runImport(_actor: Actor, rows: ImportRow[]) {
     const v = await this.validateImport(rows);
     const valid = v.rows.filter((r) => !r.errors.length).map((r) => r.row);
-    const res = await this.db.rpc("import_opening_balances", { p_rows: valid as unknown as Record<string, unknown>[] });
+    const res = await this.db.rpc("import_opening_balances", { p_rows: valid as unknown as import("./database.types").Json });
     const r = assertNoError(res) as { imported: number; total: number };
     return { imported: r.imported, total: v.rows.length };
   }

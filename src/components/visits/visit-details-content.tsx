@@ -24,6 +24,7 @@ import type { VisitDetails } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import { useDrawers } from "@/stores/drawers";
+import { available } from "@/lib/domain/center";
 import { useLookups } from "@/stores/lookups";
 import { useSession } from "@/stores/session";
 
@@ -83,7 +84,10 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
 
       {onBack ? (
         <div className="no-print">
-          <button onClick={onBack} className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <button
+            onClick={onBack}
+            className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
             <ArrowRight className="size-4" /> رجوع
           </button>
         </div>
@@ -110,12 +114,20 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
                 {patient.name}
               </Link>
               <span className="text-sm text-muted-foreground">
-                {" "}· ملف <Num value={String(patient.fileNumber)} />
+                {" "}
+                · ملف <Num value={String(patient.fileNumber)} />
               </span>
             </p>
-            <p className="text-sm text-muted-foreground">الطبيب: {doctor.name}</p>
+            <p className="text-sm text-muted-foreground">
+              {lookups?.center && lookups.center.clinics.length > 1
+                ? lookups.center.clinics.find((k) => k.id === visit.clinicId)?.name
+                : ""}{" "}
+              {visit.doctorId && doctor.name}
+            </p>
             {isCancelled ? (
-              <p className="rounded-md bg-cancelled-soft px-2.5 py-1.5 text-sm text-cancelled">سبب الإلغاء: {visit.cancelReason}</p>
+              <p className="rounded-md bg-cancelled-soft px-2.5 py-1.5 text-sm text-cancelled">
+                سبب الإلغاء: {visit.cancelReason}
+              </p>
             ) : null}
           </div>
           <div className="rounded-lg bg-muted/60 p-3 text-end">
@@ -129,7 +141,12 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
 
         <div className="no-print mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
           {status === "scheduled" ? (
-            <Button loading={busy === "checkin"} onClick={() => run("checkin", () => visitsService.checkIn(visit.id), "تم تسجيل الحضور، والزيارة الآن مفتوحة").catch(() => null)}>
+            <Button
+              loading={busy === "checkin"}
+              onClick={() =>
+                run("checkin", () => visitsService.checkIn(visit.id), "تم تسجيل الحضور، والزيارة الآن مفتوحة").catch(() => null)
+              }
+            >
               <UserCheck /> تسجيل الحضور
             </Button>
           ) : null}
@@ -166,7 +183,11 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
                     <Th>الخدمة</Th>
                     <Th className="text-end">السعر</Th>
                     <Th className="no-print">أضافها</Th>
-                    {canEdit ? <Th className="no-print w-10"><span className="sr-only">إجراءات</span></Th> : null}
+                    {canEdit ? (
+                      <Th className="no-print w-10">
+                        <span className="sr-only">إجراءات</span>
+                      </Th>
+                    ) : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -185,7 +206,9 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
                           <PriceEditor
                             value={s.price}
                             label={s.name}
-                            onSave={(price) => run(`price-${s.id}`, () => visitsService.updateService(visit.id, s.id, price), "تم تعديل السعر")}
+                            onSave={(price) =>
+                              run(`price-${s.id}`, () => visitsService.updateService(visit.id, s.id, price), "تم تعديل السعر")
+                            }
                           />
                         ) : (
                           <Money value={s.price} currency={currency} plain className={cn(s.cancelled && "line-through")} />
@@ -195,7 +218,13 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
                       {canEdit ? (
                         <Td className="no-print">
                           {!s.cancelled ? (
-                            <Button variant="ghost" size="icon" aria-label={`إلغاء ${s.name}`} title="إلغاء الخدمة" onClick={() => setCancelService(s.id)}>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`إلغاء ${s.name}`}
+                              title="إلغاء الخدمة"
+                              onClick={() => setCancelService(s.id)}
+                            >
                               <X className="text-muted-foreground" />
                             </Button>
                           ) : null}
@@ -211,9 +240,13 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
             {canEdit ? (
               <div className="no-print border-t border-border p-4">
                 <AddServiceRow
-                  services={lookups?.services.filter((s) => s.active) ?? []}
+                  services={
+                    lookups?.services.filter((s) => s.active && available(lookups.center, visit.clinicId ?? "", s.id)) ?? []
+                  }
                   currency={currency}
-                  onAdd={(serviceId, price) => run("add-service", () => visitsService.addService(visit.id, serviceId, price), "تمت إضافة الخدمة")}
+                  onAdd={(serviceId, price) =>
+                    run("add-service", () => visitsService.addService(visit.id, serviceId, price), "تمت إضافة الخدمة")
+                  }
                 />
               </div>
             ) : null}
@@ -231,7 +264,11 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
                     <Th>طريقة الدفع</Th>
                     <Th>رقم السند</Th>
                     <Th className="no-print">المسجل</Th>
-                    {canCancelPay ? <Th className="no-print w-10"><span className="sr-only">إجراءات</span></Th> : null}
+                    {canCancelPay ? (
+                      <Th className="no-print w-10">
+                        <span className="sr-only">إجراءات</span>
+                      </Th>
+                    ) : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -254,7 +291,13 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
                       {canCancelPay ? (
                         <Td className="no-print">
                           {!p.cancelled ? (
-                            <Button variant="ghost" size="icon" aria-label="إلغاء الدفعة" title="إلغاء الدفعة" onClick={() => setCancelPayment(p.id)}>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label="إلغاء الدفعة"
+                              title="إلغاء الدفعة"
+                              onClick={() => setCancelPayment(p.id)}
+                            >
                               <X className="text-muted-foreground" />
                             </Button>
                           ) : null}
@@ -278,7 +321,9 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
                 />
               </div>
             ) : status === "scheduled" ? (
-              <p className="no-print border-t border-border px-4 py-3 text-sm text-muted-foreground">سجّل حضور المريض أولًا لإضافة دفعة.</p>
+              <p className="no-print border-t border-border px-4 py-3 text-sm text-muted-foreground">
+                سجّل حضور المريض أولًا لإضافة دفعة.
+              </p>
             ) : null}
           </Card>
         </div>
@@ -301,7 +346,9 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
                     total={totals.services}
                     current={totals.discount}
                     currency={currency}
-                    onApply={(value, type) => run("discount", () => visitsService.setDiscount(visit.id, value, type), "تم تطبيق الخصم")}
+                    onApply={(value, type) =>
+                      run("discount", () => visitsService.setDiscount(visit.id, value, type), "تم تطبيق الخصم")
+                    }
                   />
                 ) : null}
               </div>
@@ -548,7 +595,13 @@ function AddPaymentRow({
           </Select>
         </Field>
         <Field label="رقم السند" htmlFor="pay-receipt" className="w-28">
-          <Input id="pay-receipt" dir="ltr" className="num text-start" value={receipt} onChange={(e) => setReceipt(toLatinDigits(e.target.value))} />
+          <Input
+            id="pay-receipt"
+            dir="ltr"
+            className="num text-start"
+            value={receipt}
+            onChange={(e) => setReceipt(toLatinDigits(e.target.value))}
+          />
         </Field>
         <Button
           loading={busy}
@@ -602,7 +655,11 @@ function DiscountEditor({
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="no-print mt-1 text-xs font-medium text-primary hover:underline">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="no-print mt-1 text-xs font-medium text-primary hover:underline"
+      >
         {current > 0 ? "تعديل الخصم" : "إضافة خصم"}
       </button>
     );
@@ -617,14 +674,25 @@ function DiscountEditor({
             role="radio"
             aria-checked={type === t}
             onClick={() => setType(t)}
-            className={cn("h-7 flex-1 rounded text-xs font-medium", type === t ? "bg-primary text-primary-foreground" : "text-muted-foreground")}
+            className={cn(
+              "h-7 flex-1 rounded text-xs font-medium",
+              type === t ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+            )}
           >
             {t === "amount" ? "مبلغ" : "نسبة %"}
           </button>
         ))}
       </div>
       <div className="flex gap-1.5">
-        <MoneyInput autoFocus aria-label="قيمة الخصم" value={value} onChange={(e) => setValue(e.target.value)} className="h-9" aria-invalid={invalid} suffix={type === "percent" ? "%" : undefined} />
+        <MoneyInput
+          autoFocus
+          aria-label="قيمة الخصم"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="h-9"
+          aria-invalid={invalid}
+          suffix={type === "percent" ? "%" : undefined}
+        />
         <Button
           size="sm"
           loading={busy}
@@ -649,7 +717,15 @@ function DiscountEditor({
         </Button>
       </div>
       <p className={cn("text-xs", invalid ? "text-debt" : "text-muted-foreground")}>
-        {invalid ? (type === "percent" ? "النسبة لا تتجاوز 100%" : "الخصم أكبر من إجمالي الخدمات") : <>الخصم = {formatMoney(preview, currency)} (ضع 0 لإزالته)</>}
+        {invalid ? (
+          type === "percent" ? (
+            "النسبة لا تتجاوز 100%"
+          ) : (
+            "الخصم أكبر من إجمالي الخدمات"
+          )
+        ) : (
+          <>الخصم = {formatMoney(preview, currency)} (ضع 0 لإزالته)</>
+        )}
       </p>
     </div>
   );

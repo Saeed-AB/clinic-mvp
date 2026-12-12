@@ -9,6 +9,7 @@ export const GET = handler(async ({ repo, search }) =>
   repo.listVisits({
     date: search.get("date") || todayAden(),
     status: (search.get("status") as VisitStatus | null) || null,
+    clinicId: search.get("clinicId") || undefined,
     doctorId: search.get("doctorId") || null,
     q: search.get("q"),
     page: Number(search.get("page")) || 1,

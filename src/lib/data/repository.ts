@@ -59,6 +59,7 @@ export interface PaymentInput {
 }
 
 export interface VisitInput {
+  clinicId?: string;
   patientId?: string | null;
   newPatient?: PatientInput | null;
   date: string;
@@ -68,6 +69,7 @@ export interface VisitInput {
 }
 
 export interface VisitFilter {
+  clinicId?: string;
   date: string;
   status?: VisitStatus | null;
   doctorId?: string | null;
@@ -103,6 +105,7 @@ export interface Settings {
 }
 
 export interface Lookups {
+  center?: import("../domain/center").CenterData;
   clinic: Clinic;
   services: Service[];
   doctors: Doctor[];
@@ -117,7 +120,9 @@ export interface Repository {
   getLookups(): Promise<Lookups>;
   getDashboard(actor: Actor, date: string): Promise<DashboardData>;
 
-  searchPatients(q: string): Promise<{ byFileNumber: PatientSummary | null; byPhone: PatientSummary[]; byName: PatientSummary[] }>;
+  searchPatients(
+    q: string,
+  ): Promise<{ byFileNumber: PatientSummary | null; byPhone: PatientSummary[]; byName: PatientSummary[] }>;
   listPatients(filter: PatientFilter): Promise<{ rows: PatientSummary[]; total: number; page: number; pageCount: number }>;
   isFileNumberTaken(fileNumber: number, excludePatientId?: string): Promise<boolean>;
   createPatient(actor: Actor, input: PatientInput): Promise<PatientSummary>;
@@ -133,7 +138,13 @@ export interface Repository {
 
   listVisits(
     filter: VisitFilter,
-  ): Promise<{ rows: VisitRow[]; summary: { count: number; open: number; collected: number }; total: number; page: number; pageCount: number }>;
+  ): Promise<{
+    rows: VisitRow[];
+    summary: { count: number; open: number; collected: number };
+    total: number;
+    page: number;
+    pageCount: number;
+  }>;
   createVisit(actor: Actor, input: VisitInput): Promise<VisitDetails>;
   getVisit(id: string): Promise<VisitDetails>;
   checkInVisit(actor: Actor, id: string): Promise<VisitDetails>;
@@ -153,14 +164,17 @@ export interface Repository {
   listDebtors(
     filter: DebtorFilter,
   ): Promise<{ rows: DebtorRow[]; total: number; count: number; matchCount: number; page: number; pageCount: number }>;
-  getDailyClosing(date: string): Promise<DailyClosing>;
+  getDailyClosing(date: string, clinicId?: string, doctorId?: string): Promise<DailyClosing>;
 
   getSettings(): Promise<Settings>;
   updateClinic(actor: Actor, input: Partial<Omit<Clinic, "id">>): Promise<Clinic>;
   saveService(actor: Actor, input: Partial<Service> & { name: string; defaultPrice: number }): Promise<Service>;
   saveDoctor(actor: Actor, input: Partial<Doctor> & { name: string }): Promise<Doctor>;
   savePaymentMethod(actor: Actor, input: Partial<PaymentMethod> & { name: string }): Promise<PaymentMethod>;
-  saveUser(actor: Actor, input: { id?: string; name: string; username: string; role: Role; active?: boolean; password?: string }): Promise<PublicUser>;
+  saveUser(
+    actor: Actor,
+    input: { id?: string; name: string; username: string; role: Role; active?: boolean; password?: string },
+  ): Promise<PublicUser>;
   resetPassword(actor: Actor, userId: string): Promise<{ temporaryPassword: string }>;
   /** يغيّر المستخدم كلمة مروره بنفسه، بعد التحقق من كلمة المرور الحالية */
   changeOwnPassword(actor: Actor, currentPassword: string, newPassword: string): Promise<void>;

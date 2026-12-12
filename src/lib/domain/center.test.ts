@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { normalize, intervals, overlaps, available, type CenterData, type Unit } from "./center";
+import { can } from "./permissions";
+const clinic = { id: "a", center_id: "c" } as Unit;
+const roster = {
+  slots: [{ clinic_id: "a", doctor_id: "d", weekday: 6, starts: 1320, ends: 120 }],
+  exceptions: [],
+  catalog: [
+    { id: "one", available_in_all: false },
+    { id: "all", available_in_all: true },
+  ],
+  scope: [{ clinic_id: "a", service_id: "one" }],
+} as unknown as CenterData;
+test("overnight and week boundary", () => {
+  assert.deepEqual(intervals(roster, clinic, "d", "2026-12-13"), [[0, 120]]);
+  assert.deepEqual(intervals(roster, clinic, "d", "2026-12-12"), [[1320, 1440]]);
+  assert.ok(overlaps(roster.slots[0], { weekday: 0, starts: 60, ends: 180 }));
+  assert.ok(!overlaps(roster.slots[0], { weekday: 0, starts: 120, ends: 180 }));
+});
+test("closed center removes carry-over", () => {
+  const exceptions = [
+    { ...roster.slots[0], center_id: "c", clinic_id: null, doctor_id: null, day: "2026-12-13", kind: "closed" as const },
+  ];
+  assert.deepEqual(intervals({ ...roster, exceptions }, clinic, "d", "2026-12-13"), []);
+});
+test("catalog scope and closing permissions", () => {
+  assert.ok(available(roster, "b", "all"));
+  assert.ok(available(roster, "a", "one"));
+  assert.ok(!available(roster, "b", "one"));
+  assert.ok(can("receptionist", "closing.view"));
+  assert.ok(!can("receptionist", "closing.anyDay"));
+});
+test("Arabic search", () => assert.equal(normalize("عِيَادة أحمَد مصطفى"), normalize("عياده احمد مصطفي")));
