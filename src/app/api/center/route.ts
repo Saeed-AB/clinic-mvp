@@ -29,19 +29,6 @@ const schema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("scope"), id, all: flag, units: z.array(id) }),
   z.object({
-    action: z.literal("directory"),
-    values: z.object({
-      city: z.string().max(100),
-      area: z.string().max(100),
-      map_url: z.string().url().startsWith("https://").nullable(),
-      slug: z
-        .string()
-        .regex(/^[a-z0-9][a-z0-9-]{1,62}$/)
-        .nullable(),
-      published: flag,
-    }),
-  }),
-  z.object({
     action: z.literal("doctor"),
     id,
     visible: flag,
@@ -80,9 +67,6 @@ export const POST = handler(async ({ actor, req }) => {
       break;
     case "scope":
       res = await db.rpc("service_scope", { p_service: x.id, p_all: x.all, p_units: x.units });
-      break;
-    case "directory":
-      res = await db.from("centers").update(x.values).eq("id", c.id).select("id").single();
       break;
     case "doctor": {
       let photo: string | null | undefined = x.remove ? null : undefined;

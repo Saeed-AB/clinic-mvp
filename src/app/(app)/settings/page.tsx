@@ -81,6 +81,9 @@ function ClinicTab({ data }: { data: Settings }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const dirty =
+    form.mapUrl !== data.clinic.mapUrl ||
+    form.slug !== data.clinic.slug ||
+    form.published !== data.clinic.published ||
     form.name !== data.clinic.name ||
     form.address !== data.clinic.address ||
     form.phone !== data.clinic.phone ||
@@ -100,13 +103,17 @@ function ClinicTab({ data }: { data: Settings }) {
     setBusy(true);
     setErr(null);
     try {
-      await settingsService.updateClinic({
+      const saved = await settingsService.updateClinic({
+        mapUrl: form.mapUrl?.trim(),
+        slug: form.slug?.trim(),
+        published: form.published,
         name: form.name,
         address: form.address,
         phone: form.phone,
         currency: form.currency,
         fileNumberStart: Number(form.fileNumberStart),
       });
+      setForm({ ...saved, fileNumberStart: String(saved.fileNumberStart) });
       toast.success("تم حفظ إعدادات المركز");
       bump();
     } catch (e) {
@@ -134,7 +141,7 @@ function ClinicTab({ data }: { data: Settings }) {
         <Field label="اسم المركز" htmlFor="c-name" required className="sm:col-span-2">
           <Input id="c-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </Field>
-        <Field label="العنوان" htmlFor="c-address">
+        <Field label="العنوان" htmlFor="c-address" hint="المدينة، المنطقة، الشارع وأقرب معلم">
           <Input id="c-address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
         </Field>
         <Field label="الهاتف" htmlFor="c-phone">
@@ -144,6 +151,21 @@ function ClinicTab({ data }: { data: Settings }) {
             className="num text-start"
             value={form.phone}
             onChange={(e) => setForm({ ...form, phone: toLatinDigits(e.target.value) })}
+          />
+        </Field>
+        <Field
+          label="رابط الموقع على الخريطة"
+          htmlFor="c-map"
+          className="sm:col-span-2"
+          hint="اختياري · الصق رابط مشاركة الموقع من خرائط Google"
+        >
+          <Input
+            type="url"
+            id="c-map"
+            dir="ltr"
+            placeholder="https://maps.app.goo.gl/…"
+            value={form.mapUrl ?? ""}
+            onChange={(e) => setForm({ ...form, mapUrl: e.target.value })}
           />
         </Field>
         <Field label="العملة الأساسية" htmlFor="c-currency" hint="تُحفظ العملة مع كل عملية مالية">
@@ -167,6 +189,56 @@ function ClinicTab({ data }: { data: Settings }) {
             onChange={(e) => setForm({ ...form, fileNumberStart: e.target.value })}
           />
         </Field>
+        <div className="sm:col-span-2 space-y-4 border-t pt-5">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <label htmlFor="c-publish" className="font-semibold text-sm">
+                إظهار المركز في الدليل العام
+              </label>
+              <p className="mt-1 text-xs text-muted-foreground">
+                عند التفعيل، يمكن للزوار الاطلاع على بيانات التواصل والعيادات والأطباء والدوامات.
+              </p>
+            </div>
+            <Switch
+              id="c-publish"
+              dir="rtl"
+              checked={!!form.published}
+              onCheckedChange={(published) => setForm({ ...form, published })}
+            />
+          </div>
+          <Field
+            label="رابط صفحة المركز"
+            htmlFor="c-slug"
+            required={!!form.published}
+            hint="اكتب الجزء الأخير فقط بأحرف إنجليزية وأرقام وشرطات، مثل alamal."
+          >
+            <div
+              dir="ltr"
+              className="flex items-center rounded-lg border bg-muted overflow-hidden focus-within:ring-2 focus-within:ring-primary"
+            >
+              <span className="px-3 text-sm text-muted-foreground">
+                <span className="hidden sm:inline">{typeof window === "undefined" ? "" : window.location.host}</span>/c/
+              </span>
+              <Input
+                id="c-slug"
+                className="rounded-none border-0 bg-surface shadow-none focus-visible:ring-0"
+                value={form.slug ?? ""}
+                autoCapitalize="none"
+                spellCheck={false}
+                required={form.published}
+                maxLength={63}
+                onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase().trim() })}
+              />
+            </div>
+          </Field>
+          {data.clinic.published && data.clinic.slug && (
+            <Button asChild variant="outline" size="sm">
+              <a href={"/c/" + data.clinic.slug} target="_blank" rel="noopener noreferrer">
+                فتح الصفحة المنشورة ↗
+              </a>
+            </Button>
+          )}
+        </div>
         <div className="flex items-center gap-3 sm:col-span-2">
           <Button type="submit" loading={busy} disabled={!dirty}>
             حفظ الإعدادات

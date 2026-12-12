@@ -86,6 +86,9 @@ function assertNoError<T>(res: { data: T; error: { message?: string; code?: stri
 
 function mapClinic(r: Row<"centers">): Clinic {
   return {
+    mapUrl: r.map_url ?? "",
+    slug: r.slug ?? "",
+    published: r.published,
     id: r.id,
     name: r.name,
     address: r.address,
@@ -876,6 +879,9 @@ export class SupabaseRepository implements Repository {
     const patch: Partial<Row<"centers">> = {};
     if (input.name !== undefined) patch.name = input.name;
     if (input.address !== undefined) patch.address = input.address;
+    if (input.mapUrl !== undefined) patch.map_url = input.mapUrl || null;
+    if (input.slug !== undefined) patch.slug = input.slug || null;
+    if (input.published !== undefined) patch.published = input.published;
     if (input.phone !== undefined) patch.phone = input.phone;
     if (input.currency !== undefined) patch.base_currency = input.currency;
     if (input.fileNumberStart !== undefined) patch.file_number_start = input.fileNumberStart;
@@ -884,6 +890,7 @@ export class SupabaseRepository implements Repository {
     // بدل الاعتماد على RLS وحدها لعملية UPDATE.
     const current = await this.getClinicRow();
     const { data, error } = await this.db.from("centers").update(patch).eq("id", current.id).select("*").single();
+    if (error?.code === "23505") throw new AppError("CONFLICT", "رابط المركز مستخدم، اختر رابطًا آخر");
     if (error || !data) throw toAppError(error ?? { message: "NOT_FOUND" });
     this.clinicCache = null;
     return mapClinic(data);

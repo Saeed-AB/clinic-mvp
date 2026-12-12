@@ -65,6 +65,9 @@ export type Database = {
       clinics: { Row: { id: string; name: string; center_id: string }; Insert: never; Update: never; Relationships: [] };
       centers: {
         Row: {
+          map_url: string | null;
+          slug: string | null;
+          published: boolean;
           address: string;
           base_currency: Database["public"]["Enums"]["currency_code"];
           created_at: string;
@@ -87,6 +90,9 @@ export type Database = {
           phone?: string;
         };
         Update: {
+          map_url?: string | null;
+          slug?: string | null;
+          published?: boolean;
           address?: string;
           base_currency?: Database["public"]["Enums"]["currency_code"];
           created_at?: string;

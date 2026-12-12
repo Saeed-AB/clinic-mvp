@@ -32,7 +32,8 @@ export async function Directory({ slug, searchParams }: { slug?: string; searchP
   const r = await directory(query, slug);
   const selected = slug ? r.centers.find((c) => c.slug === slug) : undefined;
   if (slug && !selected) notFound();
-  const candidates = selected ? [selected] : r.centers.filter((c) => !params.city || c.city === params.city);
+  const cityOf = (c: Center) => (c.address?.split(/[،,]/).length > 1 ? c.address.split(/[،,]/)[0].trim() : c.city);
+  const candidates = selected ? [selected] : r.centers.filter((c) => !params.city || cityOf(c) === params.city);
   const items = candidates
     .map((c) => {
       const units = r.clinics
@@ -120,7 +121,7 @@ export async function Directory({ slug, searchParams }: { slug?: string; searchP
         <h1 className="text-3xl font-bold">{selected?.name ?? "ابحث عن طبيب أو عيادة"}</h1>
         {selected && (
           <div className="flex flex-wrap gap-4">
-            <p>{[selected.city, selected.area, selected.address].filter(Boolean).join(" · ")}</p>
+            <p>{selected.address || [selected.city, selected.area].filter(Boolean).join(" · ")}</p>
             {selected.phone && (
               <a href={"tel:" + selected.phone} className="flex gap-2">
                 <Phone size={18} />
@@ -153,7 +154,7 @@ export async function Directory({ slug, searchParams }: { slug?: string; searchP
                 defaultValue={params[key]}
               >
                 <option value="">{key === "city" ? "كل المدن" : "كل التخصصات"}</option>
-                {[...new Set(key === "city" ? r.centers.map((c) => c.city) : r.doctors.map((d) => d.specialty))]
+                {[...new Set(key === "city" ? r.centers.map(cityOf) : r.doctors.map((d) => d.specialty))]
                   .filter(Boolean)
                   .map((s) => (
                     <option key={s}>{s}</option>
@@ -176,7 +177,7 @@ export async function Directory({ slug, searchParams }: { slug?: string; searchP
           {!slug && (
             <a href={"/c/" + c.slug} className="block border-b py-3">
               <h2 className="text-xl font-bold text-primary">{c.name} ←</h2>
-              {[c.city, c.area].filter(Boolean).join(" · ")}
+              {c.address || [c.city, c.area].filter(Boolean).join(" · ")}
             </a>
           )}
           <div className="grid gap-4 sm:grid-cols-2">

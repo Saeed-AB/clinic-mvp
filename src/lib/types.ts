@@ -7,6 +7,9 @@ export type VisitStatus = "scheduled" | "open" | "completed" | "cancelled";
 export type BalanceIndicator = "debt" | "settled" | "credit";
 
 export interface Clinic {
+  mapUrl?: string;
+  slug?: string;
+  published?: boolean;
   id: string;
   name: string;
   address: string;
