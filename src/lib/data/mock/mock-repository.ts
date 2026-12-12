@@ -1,3 +1,4 @@
+import {resolveSlug} from "../../domain/center";
 // تنفيذ الـ Repository فوق المخزن الوهمي. كل القواعد المالية من lib/domain.
 
 import {
@@ -875,7 +876,7 @@ export class MockRepository implements Repository {
     assertCan(actor, "settings.manage");
     const before = { ...this.db.clinic };
     if (input.name !== undefined && !input.name.trim()) throw new AppError("VALIDATION", "اسم العيادة مطلوب");
-    Object.assign(this.db.clinic, input);
+    Object.assign(this.db.clinic, input,{slug:resolveSlug(this.db.clinic,input)??""});
     this.audit(actor, "update", "clinic", this.db.clinic.id, before, { ...this.db.clinic });
     return this.db.clinic;
   }

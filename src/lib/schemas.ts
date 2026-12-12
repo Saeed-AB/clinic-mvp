@@ -95,26 +95,21 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(6, "كلمة المرور الجديدة 6 أحرف على الأقل"),
 });
 
-export const clinicSchema = z
-  .object({
-    mapUrl: z
-      .union([
-        z.literal(""),
-        z.string().url("رابط الخريطة غير صالح").startsWith("https://", "استخدم رابطًا آمنًا يبدأ بـ https://"),
-      ])
-      .optional(),
-    slug: z
-      .string()
-      .regex(/^(?:[a-z0-9][a-z0-9-]{1,62})?$/, "استخدم حرفين إلى 63 من الأحرف الإنجليزية الصغيرة والأرقام والشرطات")
-      .optional(),
-    published: z.boolean().optional(),
-    name: z.string().trim().min(1, "اسم المركز مطلوب"),
-    address: z.string().trim().default(""),
-    phone: z.string().trim().default(""),
-    currency: z.enum(["YER", "SAR", "USD"]),
-    fileNumberStart: z.coerce.number().int().positive("رقم البداية غير صحيح"),
-  })
-  .refine((v) => !v.published || !!v.slug, { message: "أدخل رابط المركز قبل تفعيل الظهور في الدليل", path: ["slug"] });
+export const clinicSchema = z.object({
+  mapUrl: z
+    .union([z.literal(""), z.string().url("رابط الخريطة غير صالح").startsWith("https://", "استخدم رابطًا آمنًا يبدأ بـ https://")])
+    .optional(),
+  slug: z
+    .string()
+    .regex(/^(?:[a-z0-9][a-z0-9-]{1,62})?$/, "استخدم حرفين إلى 63 من الأحرف الإنجليزية الصغيرة والأرقام والشرطات")
+    .optional(),
+  published: z.boolean().optional(),
+  name: z.string().trim().min(1, "اسم المركز مطلوب"),
+  address: z.string().trim().default(""),
+  phone: z.string().trim().default(""),
+  currency: z.enum(["YER", "SAR", "USD"]),
+  fileNumberStart: z.coerce.number().int().positive("رقم البداية غير صحيح"),
+});
 
 export const serviceSchema = z.object({
   id: z.string().optional(),

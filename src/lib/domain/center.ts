@@ -114,3 +114,12 @@ export function normalize(text: string) {
 export function doctorsFor(r: Roster, id: string) {
   return r.doctors.filter((d) => d.is_active !== false && r.links.some((l) => l.doctor_id === d.id && l.clinic_id === id));
 }
+
+export function resolveSlug(
+  current: { slug?: string | null; published?: boolean },
+  input: { slug?: string; published?: boolean },
+) {
+  const value = input.slug === undefined ? current.slug : input.slug.trim();
+  if (value) return value;
+  return (input.published ?? current.published) ? "center-" + crypto.randomUUID().replaceAll("-", "").slice(0, 16) : null;
+}

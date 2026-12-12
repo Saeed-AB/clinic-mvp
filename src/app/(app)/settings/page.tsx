@@ -207,10 +207,9 @@ function ClinicTab({ data }: { data: Settings }) {
             />
           </div>
           <Field
-            label="رابط صفحة المركز"
+            label="رابط صفحة المركز (اختياري)"
             htmlFor="c-slug"
-            required={!!form.published}
-            hint="اكتب الجزء الأخير فقط بأحرف إنجليزية وأرقام وشرطات، مثل alamal."
+            hint="اتركه فارغًا لنولّد رابطًا عند النشر، أو اكتب اسمًا مثل alamal."
           >
             <div
               dir="ltr"
@@ -225,7 +224,6 @@ function ClinicTab({ data }: { data: Settings }) {
                 value={form.slug ?? ""}
                 autoCapitalize="none"
                 spellCheck={false}
-                required={form.published}
                 maxLength={63}
                 onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase().trim() })}
               />

@@ -1,3 +1,4 @@
+import { resolveSlug } from "../../domain/center";
 import { centerData } from "./center";
 // تنفيذ الـ Repository فوق Supabase الحقيقي. الحسابات المالية البحتة من lib/domain (نفس الكود
 // المستخدم مع MockRepository)، والقواعد الحساسة (الصلاحيات، منع الحذف، التسلسل) داخل دوال RPC
@@ -880,7 +881,6 @@ export class SupabaseRepository implements Repository {
     if (input.name !== undefined) patch.name = input.name;
     if (input.address !== undefined) patch.address = input.address;
     if (input.mapUrl !== undefined) patch.map_url = input.mapUrl || null;
-    if (input.slug !== undefined) patch.slug = input.slug || null;
     if (input.published !== undefined) patch.published = input.published;
     if (input.phone !== undefined) patch.phone = input.phone;
     if (input.currency !== undefined) patch.base_currency = input.currency;
@@ -889,6 +889,7 @@ export class SupabaseRepository implements Repository {
     // تحديث كل الصفوف بالخطأ)، وأيضًا نحصر التحديث بعيادة الـ actor الحالية فقط
     // بدل الاعتماد على RLS وحدها لعملية UPDATE.
     const current = await this.getClinicRow();
+    if (input.slug !== undefined || input.published !== undefined) patch.slug = resolveSlug(current, input);
     const { data, error } = await this.db.from("centers").update(patch).eq("id", current.id).select("*").single();
     if (error?.code === "23505") throw new AppError("CONFLICT", "رابط المركز مستخدم، اختر رابطًا آخر");
     if (error || !data) throw toAppError(error ?? { message: "NOT_FOUND" });

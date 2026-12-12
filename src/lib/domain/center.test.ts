@@ -32,3 +32,12 @@ test("catalog scope and closing permissions", () => {
   assert.ok(!can("receptionist", "closing.anyDay"));
 });
 test("Arabic search", () => assert.equal(normalize("عِيَادة أحمَد مصطفى"), normalize("عياده احمد مصطفي")));
+
+import { resolveSlug } from "./center";
+test("optional public links stay empty until publication and persist on subsequent saves", () => {
+  assert.equal(resolveSlug({}, { published: false, slug: "" }), null);
+  const slug = resolveSlug({}, { published: true });
+  assert.match(slug!, /^center-[a-f0-9]{16}$/);
+  assert.equal(resolveSlug({ slug }, { published: true }), slug);
+  assert.equal(resolveSlug({ slug }, { published: true, slug: "alamal" }), "alamal");
+});
