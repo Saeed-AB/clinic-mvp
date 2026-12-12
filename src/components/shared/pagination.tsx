@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,10 @@ export function Pagination({
   const pages = pageNumbers(page, pageCount);
 
   return (
-    <nav aria-label="تصفح الصفحات" className={cn("flex items-center justify-between gap-3 border-t border-border px-4 py-3", className)}>
+    <nav
+      aria-label="تصفح الصفحات"
+      className={cn("flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3", className)}
+    >
       {total != null ? (
         <p className="text-xs text-muted-foreground">
           <Num value={total} /> نتيجة — صفحة <Num value={page} /> من <Num value={pageCount} />
@@ -32,7 +36,7 @@ export function Pagination({
       ) : (
         <span />
       )}
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <Button variant="outline" size="icon" disabled={page <= 1} onClick={() => onChange(page - 1)} aria-label="الصفحة السابقة">
           <ChevronRight />
         </Button>
@@ -54,7 +58,13 @@ export function Pagination({
             </Button>
           ),
         )}
-        <Button variant="outline" size="icon" disabled={page >= pageCount} onClick={() => onChange(page + 1)} aria-label="الصفحة التالية">
+        <Button
+          variant="outline"
+          size="icon"
+          disabled={page >= pageCount}
+          onClick={() => onChange(page + 1)}
+          aria-label="الصفحة التالية"
+        >
           <ChevronLeft />
         </Button>
       </div>
@@ -73,4 +83,15 @@ function pageNumbers(page: number, pageCount: number): (number | "…")[] {
     else addGap();
   }
   return out;
+}
+
+export function usePaged<T>(items: T[], key = "") {
+  const [state, set] = useState({ key, page: 1 });
+  const pageCount = Math.ceil(items.length / 10);
+  const page = key === state.key ? Math.max(1, Math.min(state.page, pageCount)) : 1;
+  if (state.key !== key || page !== state.page) set({ key, page });
+  return {
+    slice: items.slice((page - 1) * 10, page * 10),
+    pager: <Pagination page={page} pageCount={pageCount} total={items.length} onChange={(page) => set({ page, key })} />,
+  };
 }

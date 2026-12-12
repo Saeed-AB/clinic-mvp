@@ -1,4 +1,5 @@
 "use client";
+import { DirectAction } from "@/components/drawers/direct-sheet";
 
 import { Plus, ArrowLeft, CalendarDays, CalendarPlus, HandCoins, UserPlus, Users, Wallet } from "lucide-react";
 import Link from "next/link";
@@ -39,12 +40,7 @@ export default function DashboardPage() {
           <Button onClick={() => openDrawer("visit")} className="justify-start">
             <CalendarPlus /> زيارة جديدة
           </Button>
-          <Button asChild variant="outline" className="justify-start">
-            <Link href="/direct-services?new=1">
-              <Plus />
-              خدمة مباشرة
-            </Link>
-          </Button>
+          <DirectAction />
           <Button variant="outline" onClick={() => openDrawer("patient")} className="justify-start">
             <UserPlus /> مريض جديد
           </Button>

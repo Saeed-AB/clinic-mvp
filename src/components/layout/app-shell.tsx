@@ -1,4 +1,5 @@
 "use client";
+import Loading from "@/app/(app)/loading";
 
 import {
   CalendarDays,
@@ -110,7 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           key={n.href}
           href={n.href}
           aria-current={isActive(n.href) ? "page" : undefined}
-          onClick={() => {
+          onNavigate={() => {
             if (isActive(n.href)) return;
             setPendingHref(n.href);
             if (!navProgressRef.current) {
@@ -232,7 +233,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           {userBox}
         </aside>
 
-        <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 px-4 py-5 sm:px-6 lg:py-7">{children}</main>
+        <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 px-4 py-5 sm:px-6 lg:py-7">
+          {pendingHref ? <Loading /> : children}
+        </main>
       </div>
 
       <VisitDrawer />

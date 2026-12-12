@@ -1,4 +1,5 @@
 "use client";
+import { ConfirmDialog } from "@/components/shared/cancel-dialog";
 
 import { AlertTriangle, Plus, Search, Trash2, UserPlus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -71,6 +72,7 @@ export function VisitDrawer() {
   const today = todayAden();
   const isToday = date === today;
   const currency = lookups?.clinic.currency ?? "YER";
+  const [pendingClinic, setPendingClinic] = useState("");
   const [clinicId, setClinic] = useState("");
   const center = lookups?.center;
   const units = center?.clinics.filter((k) => k.is_active) ?? [];
@@ -233,6 +235,16 @@ export function VisitDrawer() {
 
   return (
     <>
+      <ConfirmDialog
+        open={!!pendingClinic}
+        onOpenChange={(v) => !v && setPendingClinic("")}
+        title="تغيير العيادة؟"
+        description="سيتم استبدال الخدمات الحالية بخدمات العيادة الجديدة."
+        confirmLabel="تغيير العيادة"
+        onConfirm={() => {
+          if (lookups) selectClinic(pendingClinic, lookups);
+        }}
+      />
       <Sheet open={isOpen} onOpenChange={requestClose}>
         <SheetContent busy={saving}>
           <SheetHeader>
@@ -352,8 +364,8 @@ export function VisitDrawer() {
                         <Input
                           ref={searchRef}
                           type="search"
-                          aria-label="البحث عن المريض برقم الملف أو الجوال"
-                          placeholder="رقم الملف أو الجوال"
+                          aria-label="البحث عن المريض بالاسم أو رقم الملف أو الجوال"
+                          placeholder="الاسم أو رقم الملف أو الجوال"
                           className="ps-9"
                           value={query}
                           aria-invalid={!!errors.patient}
@@ -403,25 +415,24 @@ export function VisitDrawer() {
                 {center && units.length === 0 && <p role="alert">يجب أن يضيف مدير المركز عيادة فعالة من الإعدادات أولاً.</p>}
                 {units.length > 1 && (
                   <Field label="العيادة" required error={errors.clinic}>
-                    <select
-                      aria-label="العيادة"
-                      className="w-full rounded-lg border p-2"
+                    <Select
                       value={clinicId}
-                      onChange={(e) => {
-                        if (
-                          lookups &&
-                          (!lines.length || !clinicId || confirm("تغيير العيادة سيستبدل الخدمات الحالية، هل تريد المتابعة؟"))
-                        )
-                          selectClinic(e.target.value, lookups);
+                      onValueChange={(v) => {
+                        if (lines.length && clinicId) setPendingClinic(v);
+                        else if (lookups) selectClinic(v, lookups);
                       }}
                     >
-                      <option value="">اختر العيادة</option>
-                      {units.map((k) => (
-                        <option key={k.id} value={k.id}>
-                          {k.name}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger aria-label="العيادة">
+                        <SelectValue placeholder="اختر العيادة" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {units.map((k) => (
+                          <SelectItem key={k.id} value={k.id}>
+                            {k.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </Field>
                 )}
                 {(!center || activeDoctors.length > 0) && (

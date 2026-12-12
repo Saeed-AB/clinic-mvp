@@ -145,20 +145,27 @@ function VisitsView() {
           </div>
           <div className="w-full min-w-40 sm:w-48">
             {units.length > 1 && (
-              <select
-                className="rounded-lg border p-2"
-                aria-label="العيادة"
-                value={clinicId}
-                onChange={(e) => setParam("clinic", e.target.value)}
+              <Select
+                value={clinicId || "all"}
+                onValueChange={(v) => {
+                  setParam("clinic", v === "all" ? "" : v);
+                }}
               >
-                <option value="">كل العيادات</option>
-                {units.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.name}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger aria-label="العيادة">
+                  <SelectValue placeholder="اختر العيادة" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">كل العيادات</SelectItem>
+                  {units.map((k) => (
+                    <SelectItem key={k.id} value={k.id}>
+                      {k.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
+          </div>
+          <div className="w-full min-w-40 sm:w-48">
             <Select value={doctorId || "all"} onValueChange={(v) => setParam("doctor", v === "all" ? "" : v)}>
               <SelectTrigger aria-label="فلتر الطبيب">
                 <SelectValue />

@@ -4,7 +4,7 @@ import { directSchema, summary, type Receipt } from "./direct";
 const id = "45678123-48f6-4d9d-9e03-711eea925218";
 const receipt = {
   name: "مراجع",
-  patient: null,
+  patient: id,
   clinic: null,
   doctor: null,
   lines: [
@@ -15,9 +15,9 @@ const receipt = {
   discount: 100,
   paid: 1000,
 };
-test("walk-in needs name and payment but no visit, physician or department", () => {
+test("direct services require a patient file even at full payment", () => {
   assert.ok(directSchema.safeParse(receipt).success);
-  for (const change of [{ name: " " }, { paid: 900 }, { method: null }, { paid: 1100 }, { lines: [] }]) {
+  for (const change of [{ name: " " }, { patient: null }, { method: null }, { paid: 1100 }, { lines: [] }]) {
     assert.ok(!directSchema.safeParse({ ...receipt, ...change }).success);
   }
 });

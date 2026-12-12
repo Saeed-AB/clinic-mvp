@@ -1,4 +1,7 @@
 "use client";
+import { usePaged } from "@/components/shared/pagination";
+import { ConfirmDialog } from "@/components/shared/cancel-dialog";
+
 import { useState, type FormEvent } from "react";
 import { Check, ChevronsUpDown, Pencil, Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +29,7 @@ export function Departments({ data, center }: Props) {
   const [edit, setEdit] = useState<Unit | "new" | null>(null);
   const [showInactive, setShowInactive] = useState(false);
   const rows = center.clinics.filter((k) => showInactive || k.is_active);
+  const pages = usePaged(rows, String(showInactive));
   const add = (
     <Button onClick={() => setEdit("new")}>
       <Plus />
@@ -35,17 +39,18 @@ export function Departments({ data, center }: Props) {
   return (
     <Card>
       <CardHeader
+        className="items-start flex-col lg:flex-row lg:items-center [&>div]:max-w-full"
         title="العيادات والأقسام"
         description="حدّد الأطباء ورسوم الدخول لكل عيادة أو قسم."
         actions={
-          <>
+          <div className="flex flex-wrap gap-2">
             {center.clinics.some((k) => !k.is_active) && (
               <Button variant="outline" aria-pressed={showInactive} onClick={() => setShowInactive(!showInactive)}>
                 {showInactive ? "إخفاء الموقوفة" : "عرض الموقوفة"}
               </Button>
             )}
             {rows.length ? add : null}
-          </>
+          </div>
         }
       />
       {!rows.length ? (
@@ -54,46 +59,50 @@ export function Departments({ data, center }: Props) {
           {add}
         </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <Th>العيادة أو القسم</Th>
-              <Th>الأطباء</Th>
-              <Th>الخدمات</Th>
-              <Th>رسوم الدخول</Th>
-              <Th>الحالة</Th>
-              <Th>الإجراءات</Th>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((k) => (
-              <TableRow key={k.id}>
-                <Td>
-                  <strong>{k.name}</strong>
-                  <p className="text-xs text-muted-foreground">{k.description}</p>
-                </Td>
-                <Td className="max-w-60 whitespace-normal">
-                  {linked(center, k)
-                    .map((d) => d.name)
-                    .join("، ") || "بدون أطباء"}
-                </Td>
-                <Td>{data.services.filter((s) => available(center, k.id, s.id)).length}</Td>
-                <Td>{data.services.find((s) => s.id === k.entry_fee_service_id)?.name ?? "بدون رسوم"}</Td>
-                <Td>
-                  <Badge className={k.is_active ? "bg-primary-soft text-primary" : "bg-muted text-muted-foreground"}>
-                    {k.is_active ? "فعالة" : "موقوفة"}
-                  </Badge>
-                </Td>
-                <Td>
-                  <Button variant="ghost" size="sm" onClick={() => setEdit(k)} aria-label={"تعديل " + k.name}>
-                    <Pencil />
-                    تعديل
-                  </Button>
-                </Td>
+        <>
+          {" "}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <Th>العيادة أو القسم</Th>
+                <Th>الأطباء</Th>
+                <Th>الخدمات</Th>
+                <Th>رسوم الدخول</Th>
+                <Th>الحالة</Th>
+                <Th>الإجراءات</Th>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {pages.slice.map((k) => (
+                <TableRow key={k.id}>
+                  <Td>
+                    <strong>{k.name}</strong>
+                    <p className="text-xs text-muted-foreground">{k.description}</p>
+                  </Td>
+                  <Td className="max-w-60 whitespace-normal">
+                    {linked(center, k)
+                      .map((d) => d.name)
+                      .join("، ") || "بدون أطباء"}
+                  </Td>
+                  <Td>{data.services.filter((s) => available(center, k.id, s.id)).length}</Td>
+                  <Td>{data.services.find((s) => s.id === k.entry_fee_service_id)?.name ?? "بدون رسوم"}</Td>
+                  <Td>
+                    <Badge className={k.is_active ? "bg-primary-soft text-primary" : "bg-muted text-muted-foreground"}>
+                      {k.is_active ? "فعالة" : "موقوفة"}
+                    </Badge>
+                  </Td>
+                  <Td>
+                    <Button variant="ghost" size="sm" onClick={() => setEdit(k)} aria-label={"تعديل " + k.name}>
+                      <Pencil />
+                      تعديل
+                    </Button>
+                  </Td>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {pages.pager}
+        </>
       )}
       {edit && <Editor center={center} data={data} unit={edit === "new" ? undefined : edit} close={() => setEdit(null)} />}
     </Card>
@@ -190,7 +199,7 @@ function Editor({ center, data, unit, close }: Props & { unit?: Unit; close: () 
           <SheetTitle>{unit ? "تعديل " + unit.name : "إضافة عيادة أو قسم"}</SheetTitle>
           <SheetDescription>أدخل بيانات القسم وحدّد خيارات تسجيل الزيارات.</SheetDescription>
         </SheetHeader>
-        <form onSubmit={save} className="min-h-0 flex flex-1 flex-col">
+        <form id="department-editor" onSubmit={save} className="min-h-0 flex flex-1 flex-col">
           <SheetBody className="space-y-5">
             <Field htmlFor="unit-name" label="اسم العيادة أو القسم" required>
               <Input
@@ -371,15 +380,20 @@ function Editor({ center, data, unit, close }: Props & { unit?: Unit; close: () 
               </p>
             )}
           </SheetBody>
-          {confirmRemoval && (
-            <p role="alert" className="px-5 py-2 text-warning text-sm">
-              فك ارتباط {removed.map((d) => d.name).join("، ")} سيحذف الدوامات والاستثناءات المرتبطة بهذه العيادة. أكّد الحفظ
-              للمتابعة.
-            </p>
-          )}
+          <ConfirmDialog
+            open={confirmRemoval}
+            onOpenChange={setConfirmRemoval}
+            title="تأكيد فك الارتباط"
+            description={"سيتم حذف الدوامات والاستثناءات المرتبطة بهذه العيادة للأطباء " + removed.map((d) => d.name).join("، ")}
+            confirmLabel="فك الارتباط والحفظ"
+            danger
+            onConfirm={() => {
+              (document.getElementById("department-editor") as HTMLFormElement)?.requestSubmit();
+            }}
+          />
           <SheetFooter>
             <Button type="submit" loading={busy}>
-              {confirmRemoval ? "تأكيد فك الارتباط والحفظ" : unit ? "حفظ التعديلات" : "إضافة"}
+              {unit ? "حفظ التعديلات" : "إضافة"}
             </Button>
             <Button type="button" disabled={busy} variant="outline" onClick={close}>
               إلغاء

@@ -9,7 +9,7 @@ export const directSchema = z.union([
     .object({
       id: id.optional(),
       revision: revision.optional(),
-      patient: id.nullable(),
+      patient: id,
       name: z.string().trim().min(1).max(150),
       clinic: id.nullable(),
       doctor: id.nullable(),
@@ -23,7 +23,7 @@ export const directSchema = z.union([
     })
     .refine((v) => {
       const net = v.lines.reduce((a, l) => a + l.price, 0) - v.discount;
-      return (v.paid === net || (!!v.patient && v.paid < net)) && (!v.paid || !!v.method) && (!v.id || !!v.revision);
+      return v.paid <= net && (!v.paid || !!v.method) && (!v.id || !!v.revision);
     }),
 ]);
 export type Receipt = {

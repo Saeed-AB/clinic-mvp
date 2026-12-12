@@ -13,7 +13,7 @@ export function TopProgressBar() {
     <div
       role="status"
       aria-label="جاري التحميل"
-      className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[3px] overflow-hidden bg-primary/15"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-1 overflow-hidden bg-primary/15"
     >
       <div className="anim-progress h-full w-1/3 rounded-full bg-primary" />
     </div>

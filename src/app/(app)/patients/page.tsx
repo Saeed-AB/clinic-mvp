@@ -83,8 +83,8 @@ function PatientsView() {
           />
           <Input
             type="search"
-            aria-label="بحث برقم الملف أو الجوال"
-            placeholder="بحث برقم الملف أو الجوال"
+            aria-label="بحث بالاسم أو رقم الملف أو الجوال"
+            placeholder="بحث بالاسم أو رقم الملف أو الجوال"
             className="ps-9"
             value={term}
             onChange={(e) => setTerm(e.target.value)}

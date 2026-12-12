@@ -30,7 +30,14 @@ const schema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("weekly"),
-    values: z.object({ ...span, clinic_id: id, weekday: z.number().int().min(0).max(6) }),
+    values: z
+      .array(
+        z
+          .object({ ...span, clinic_id: id, doctor_id: id, weekday: z.number().int().min(0).max(6) })
+          .refine((v) => v.starts !== v.ends),
+      )
+      .min(1)
+      .max(84),
   }),
   z.object({
     action: z.literal("exception"),
@@ -58,8 +65,10 @@ export const POST = handler(async ({ actor, req }) => {
       res = await db.rpc("save_clinic_catalog", { p_services: x.services, p_id: x.id, p_values: x.values, p_doctors: x.doctors });
       break;
     case "weekly":
+      res = await db.from("schedules").insert(x.values.map((v) => ({ ...v, center_id: c.id })));
+      break;
     case "exception":
-      res = await db.from(x.action === "weekly" ? "schedules" : "schedule_exceptions").insert({ ...x.values, center_id: c.id });
+      res = await db.from("schedule_exceptions").insert({ ...x.values, center_id: c.id });
       break;
     case "cancel":
       res = await db

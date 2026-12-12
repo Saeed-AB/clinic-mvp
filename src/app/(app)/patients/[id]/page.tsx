@@ -1,4 +1,7 @@
 "use client";
+import { usePaged } from "@/components/shared/pagination";
+
+import { DirectAction } from "@/components/drawers/direct-sheet";
 
 import { CalendarPlus, HandCoins, Pencil, Phone, PlusCircle } from "lucide-react";
 import Link from "next/link";
@@ -41,7 +44,6 @@ const TYPE_CLASS: Record<LedgerType, string> = {
   settlement: "bg-credit-soft text-credit",
   opening: "bg-warning-soft text-warning",
 };
-const PAGE = 50;
 
 export default function PatientPage() {
   const { id } = useParams<{ id: string }>();
@@ -51,16 +53,15 @@ export default function PatientPage() {
   const currency = useLookups((s) => s.data?.clinic.currency) ?? "YER";
   const patient = useApi(() => patientsService.get(id), [id]);
   const ledger = useApi(() => patientsService.ledger(id), [id]);
-  const [page, setPage] = useState(1);
+  const [onlyDirect, setOnlyDirect] = useState(false);
+  const entries = (ledger.data ?? []).filter((e) => !onlyDirect || e.type === "direct");
+  const { slice: shown, pager } = usePaged(entries, String(onlyDirect));
   const [obOpen, setObOpen] = useState(false);
 
   if (patient.loading && !patient.data) return <LoadingRows rows={6} />;
   if (patient.error && !patient.data) return <ErrorState message={patient.error} onRetry={patient.reload} />;
   const p = patient.data;
   if (!p) return null;
-
-  const entries = ledger.data ?? [];
-  const shown = entries.slice(0, page * PAGE);
 
   return (
     <div className="space-y-5">
@@ -104,6 +105,7 @@ export default function PatientPage() {
           <Button onClick={() => openDrawer("visit", { patientId: p.id })}>
             <CalendarPlus /> زيارة جديدة
           </Button>
+          <DirectAction initial={{ id: p.id, name: p.name }} />
           <Button variant="outline" onClick={() => openDrawer("settlement", { patientId: p.id })}>
             <HandCoins /> تسجيل سداد
           </Button>
@@ -119,7 +121,15 @@ export default function PatientPage() {
       </Card>
 
       <Card>
-        <CardHeader title="سجل الحركات" description="من الأحدث للأقدم" />
+        <CardHeader
+          title="سجل الحركات"
+          description="من الأحدث للأقدم"
+          actions={
+            <Button variant="outline" aria-pressed={onlyDirect} onClick={() => setOnlyDirect(!onlyDirect)}>
+              {onlyDirect ? "كل الحركات" : "الخدمات المباشرة"}
+            </Button>
+          }
+        />
         {ledger.loading && !ledger.data ? (
           <LoadingRows rows={5} />
         ) : ledger.error ? (
@@ -190,13 +200,7 @@ export default function PatientPage() {
                 ))}
               </TableBody>
             </Table>
-            {entries.length > shown.length ? (
-              <div className="border-t border-border p-3 text-center">
-                <Button variant="outline" onClick={() => setPage((x) => x + 1)}>
-                  عرض المزيد (<Num value={entries.length - shown.length} /> حركة متبقية)
-                </Button>
-              </div>
-            ) : null}
+            {pager}
           </>
         )}
       </Card>

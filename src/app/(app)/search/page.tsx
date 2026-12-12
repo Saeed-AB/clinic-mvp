@@ -55,7 +55,7 @@ function SearchResults() {
       <PatientSearchBox defaultValue={q} key={q} />
       <Card>
         {!q ? (
-          <EmptyState title="اكتب رقم الملف أو الجوال للبحث" />
+          <EmptyState title="اكتب الاسم أو رقم الملف أو الجوال للبحث" />
         ) : loading ? (
           <LoadingRows rows={3} />
         ) : error ? (

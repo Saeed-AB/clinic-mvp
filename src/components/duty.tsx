@@ -19,7 +19,7 @@ export function Duty({ date, query = "", unit = "" }: { date?: string; query?: s
   const rows = r.clinics
     .filter((k) => k.is_active && (!unit || unit === k.id))
     .map((k) => {
-      const entries = [null, ...doctorsFor(r, k.id)].flatMap((doc) => {
+      const entries = doctorsFor(r, k.id).flatMap((doc) => {
         if (!normalize(k.name + " " + (doc?.name ?? "")).includes(normalize(query))) return [];
         const spans = intervals(r, k, doc?.id ?? null, day);
         const now = day === todayAden() && spans.some(([a, b]) => a <= minuteNow() && minuteNow() < b);

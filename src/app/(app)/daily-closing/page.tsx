@@ -1,4 +1,5 @@
 "use client";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 
 import { AlertTriangle, Printer, Search } from "lucide-react";
 import Link from "next/link";
@@ -74,33 +75,46 @@ function ClosingView() {
 
       <div className="no-print flex flex-wrap items-center gap-3">
         {(lookups?.center?.clinics.length ?? 0) > 1 && (
-          <select
-            className="rounded-lg border p-2"
-            aria-label="العيادة"
-            value={unit}
-            onChange={(e) => {
-              setUnit(e.target.value);
+          <Select
+            value={unit || "all"}
+            onValueChange={(v) => {
+              setUnit(v === "all" ? "" : v);
               setDoctor("");
             }}
           >
-            <option value="">كل المركز</option>
-            {lookups?.center?.clinics.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="العيادة">
+              <SelectValue placeholder="اختر العيادة" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">كل المركز</SelectItem>
+              {lookups?.center?.clinics.map((k) => (
+                <SelectItem key={k.id} value={k.id}>
+                  {k.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
-        <select className="rounded-lg border p-2" aria-label="الطبيب" value={doctor} onChange={(e) => setDoctor(e.target.value)}>
-          <option value="">كل الأطباء</option>
-          {lookups?.doctors
-            .filter((d) => !unit || lookups.center?.links.some((l) => l.clinic_id === unit && l.doctor_id === d.id))
-            .map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.name}
-              </option>
-            ))}
-        </select>
+        <Select
+          value={doctor || "all"}
+          onValueChange={(v) => {
+            setDoctor(v === "all" ? "" : v);
+          }}
+        >
+          <SelectTrigger aria-label="الطبيب">
+            <SelectValue placeholder="اختر العيادة" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الأطباء</SelectItem>
+            {lookups?.doctors
+              .filter((d) => !unit || lookups.center?.links.some((l) => l.clinic_id === unit && l.doctor_id === d.id))
+              .map((k) => (
+                <SelectItem key={k.id} value={k.id}>
+                  {k.name}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
         <DateNav
           value={date}
           onChange={(d) => router.replace(d === today ? pathname : `${pathname}?date=${d}`)}

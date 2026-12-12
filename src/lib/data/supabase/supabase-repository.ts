@@ -85,6 +85,9 @@ function assertNoError<T>(res: { data: T; error: { message?: string; code?: stri
   return res.data;
 }
 
+function patientPattern(term: string) {
+  return "%" + term.replace(/[\\%_*]/g, "\\$&").replace(/\s+/g, "%") + "%";
+}
 function mapClinic(r: Row<"centers">): Clinic {
   return {
     mapUrl: r.map_url ?? "",
@@ -401,16 +404,31 @@ export class SupabaseRepository implements Repository {
       const { data } = await this.db.from("patients_overview").select("*").ilike("phone", `%${digits}`);
       byPhone = (data ?? []).map(mapPatientOverview);
     }
-    return { byFileNumber, byPhone, byName: [] };
+    const byName: PatientSummary[] = [];
+    if (/\p{L}/u.test(term)) {
+      const { data, error } = await this.db
+        .from("patients_overview")
+        .select("*")
+        .ilike("full_name", patientPattern(term))
+        .order("full_name")
+        .limit(50);
+      if (error) throw toAppError(error);
+      byName.push(
+        ...(data ?? []).map(mapPatientOverview).filter((p) => p.id !== byFileNumber?.id && !byPhone.some((b) => b.id === p.id)),
+      );
+    }
+    return { byFileNumber, byPhone, byName };
   }
   async listPatients(filter: PatientFilter) {
     let query = this.db.from("patients_overview").select("*", { count: "exact" });
     const q = filter.q?.trim();
     if (q) {
       const digits = q.replace(/[^\d]/g, "");
-      if (!digits) return { rows: [], total: 0, page: 1, pageCount: 1 };
-      query =
-        digits.length <= 7 ? query.or(`file_number.eq.${digits},phone.ilike.%${digits}%`) : query.ilike("phone", `%${digits}%`);
+      if (/\p{L}/u.test(q)) query = query.ilike("full_name", patientPattern(q));
+      else if (!digits) return { rows: [], total: 0, page: 1, pageCount: 1 };
+      else
+        query =
+          digits.length <= 7 ? query.or(`file_number.eq.${digits},phone.ilike.%${digits}%`) : query.ilike("phone", `%${digits}%`);
     }
     if (filter.gender) query = query.eq("gender", filter.gender);
     if (filter.indicator) query = query.eq("indicator", filter.indicator);

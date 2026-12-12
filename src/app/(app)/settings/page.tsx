@@ -1,4 +1,5 @@
 "use client";
+import { usePaged } from "@/components/shared/pagination";
 
 import { KeyRound, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -314,6 +315,8 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
     }
   }
 
+  const pages = usePaged(visibleItems, q);
+  const [pending, setPending] = useState<T | null>(null);
   async function toggle(item: T, active: boolean) {
     try {
       await settingsService.update(resource, item.id, { ...toPayload(toForm(item), false), active });
@@ -373,7 +376,7 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
               </Td>
             </TableRow>
           ) : null}
-          {visibleItems.map((item) => (
+          {pages.slice.map((item) => (
             <TableRow key={item.id} className={cn(!item.active && "text-muted-foreground")}>
               {columns.map((c) => (
                 <Td key={c.header} className={c.className}>
@@ -384,7 +387,7 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
                 <div className="flex items-center gap-2">
                   <Switch
                     checked={item.active}
-                    onCheckedChange={(v) => toggle(item, v)}
+                    onCheckedChange={() => setPending(item)}
                     aria-label={`${item.active ? "إيقاف" : "تفعيل"} ${item.name}`}
                   />
                   <span className="text-xs">{item.active ? "فعّال" : "موقوف"}</span>
@@ -401,6 +404,15 @@ function ListTab<T extends { id: string; active: boolean; name: string }>({
         </TableBody>
       </Table>
 
+      {pages.pager}
+      <ConfirmDialog
+        open={!!pending}
+        onOpenChange={(v) => !v && setPending(null)}
+        title={pending?.active ? "تأكيد الإيقاف" : "تأكيد التفعيل"}
+        description={pending?.name ?? ""}
+        confirmLabel="تأكيد"
+        onConfirm={() => (pending ? toggle(pending, !pending.active) : undefined)}
+      />
       <Sheet open={editing !== null} onOpenChange={(v) => !v && !busy && setEditing(null)}>
         <SheetContent busy={busy}>
           <SheetHeader>
