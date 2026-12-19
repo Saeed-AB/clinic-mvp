@@ -25,16 +25,16 @@ export function Duty({ date, query = "", unit = "" }: { date?: string; query?: s
         const now = day === todayAden() && spans.some(([a, b]) => a <= minuteNow() && minuteNow() < b);
         if (!spans.length || (!date && !now)) return [];
         return [
-          <li key={doc?.id ?? "unit"} className="flex flex-wrap gap-2">
-            {doc?.name ?? "ساعات القسم"} {now && <strong className="text-primary">{doc ? "مداوم الآن" : "مفتوح الآن"}</strong>}{" "}
-            <bdi dir="rtl">{spans.map(([starts, ends]) => period({ starts, ends })).join(" / ")}</bdi>
+          <li key={doc?.id ?? "unit"} className="flex flex-wrap items-center gap-2 py-3">
+            <span className="font-semibold">{doc.name}</span> {now && <strong className="rounded-full bg-settled-soft px-2 py-1 text-xs text-settled">مداوم الآن</strong>}{" "}
+            <bdi dir="rtl" className="ms-auto tabular-nums">{spans.map(([starts, ends]) => period({ starts, ends })).join(" / ")}</bdi>
           </li>,
         ];
       });
       return entries.length ? (
-        <div key={k.id}>
-          <b>{k.name}</b>
-          <ul>{entries}</ul>
+        <div key={k.id} className="overflow-hidden rounded-lg border">
+          <h3 className="bg-primary-soft/70 px-4 py-2 font-semibold text-primary">{k.name}</h3>
+          <ul className="divide-y px-4">{entries}</ul>
         </div>
       ) : null;
     })

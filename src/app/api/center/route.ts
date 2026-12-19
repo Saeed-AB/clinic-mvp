@@ -30,6 +30,7 @@ const schema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("weekly"),
+    id: id.optional(),
     values: z
       .array(
         z
@@ -41,6 +42,7 @@ const schema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("exception"),
+    id: id.optional(),
     values: z.object({
       ...span,
       day: z.string().date(),
@@ -65,10 +67,16 @@ export const POST = handler(async ({ actor, req }) => {
       res = await db.rpc("save_clinic_catalog", { p_services: x.services, p_id: x.id, p_values: x.values, p_doctors: x.doctors });
       break;
     case "weekly":
-      res = await db.from("schedules").insert(x.values.map((v) => ({ ...v, center_id: c.id })));
+      if (x.id && x.values.length !== 1) throw new AppError("VALIDATION", "اختر فترة واحدة للتعديل");
+      res = x.id
+        ? await db.from("schedules").update(x.values[0]).eq("center_id", c.id).eq("id", x.id).select("id").single()
+        : await db.from("schedules").insert(x.values.map((v) => ({ ...v, center_id: c.id })));
       break;
     case "exception":
-      res = await db.from("schedule_exceptions").insert({ ...x.values, center_id: c.id });
+      if (x.values.starts === x.values.ends) throw new AppError("VALIDATION", "حدّد وقتين مختلفين");
+      res = x.id
+        ? await db.from("schedule_exceptions").update(x.values).eq("center_id", c.id).eq("id", x.id).select("id").single()
+        : await db.from("schedule_exceptions").insert({ ...x.values, center_id: c.id });
       break;
     case "cancel":
       res = await db

@@ -1,6 +1,11 @@
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/shared/states";
+import { DirectoryFilter } from "@/components/directory-filter";
 import { createClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
-import { MapPin, Stethoscope, Phone, Search } from "lucide-react";
+import { MapPin, Stethoscope, Phone, Search, ArrowLeft, Hospital, Clock3, CalendarDays, HeartPulse, UserRound, LogIn } from "lucide-react";
 import { isSupabaseMode, supabaseAnonKey, supabaseUrl } from "@/lib/data/supabase/env";
 import { createSupabaseAdminClient } from "@/lib/data/supabase/admin-client";
 import { todayAden } from "@/lib/domain/dates";
@@ -75,140 +80,141 @@ export async function Directory({ slug, searchParams }: { slug?: string; searchP
         (!e.doctor_id || e.doctor_id === id) &&
         e.kind !== "extra",
     );
-    const weekly = r.slots.filter((s) => s.clinic_id === k.id && s.doctor_id === id).sort((a, b) => a.weekday! - b.weekday!);
+    const weekly = r.slots.filter(s => s.clinic_id === k.id && s.doctor_id === id)
+      .sort((a,b) => a.weekday! - b.weekday! || a.starts - b.starts);
+    if (!weekly.length && !spans.length && !off) return null;
+    const status = active ? (id ? "مداوم الآن" : "مفتوح الآن")
+      : off ? (id ? "غير متواجد اليوم" : "مغلق اليوم")
+      : !spans.length ? "لا يوجد دوام اليوم"
+      : spans.some(([a]) => a > now) ? "يبدأ لاحقًا اليوم" : "انتهى دوام اليوم";
     return (
-      <div className="text-sm">
-        {active ? (
-          <b className="text-teal-700">● {id ? "مداوم الآن" : "مفتوح الآن"}</b>
-        ) : off ? (
-          id ? (
-            "غير متواجد اليوم"
-          ) : (
-            "مغلق اليوم"
-          )
-        ) : spans.length ? (
-          id ? (
-            "مداوم اليوم"
-          ) : (
-            "مفتوح اليوم"
-          )
-        ) : null}
-        {slug && !!spans.length && <p>اليوم · {spans.map(([starts, ends]) => period({ starts, ends })).join("، ")}</p>}
-        {slug && !!weekly.length && (
-          <details className="mt-2">
-            <summary className="cursor-pointer text-teal-700">الجدول الأسبوعي</summary>
-            {weekly.map((s, i) => (
-              <p key={i}>
-                {days[s.weekday!]} · {period(s)}
-              </p>
-            ))}
+      <div className="mt-3 space-y-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={active ? "rounded-full bg-settled-soft px-2.5 py-1 text-xs font-semibold text-settled" : "text-xs font-medium text-muted-foreground"}>
+            {active && <span className="ml-1 inline-block size-1.5 rounded-full bg-current" />}{status}
+          </span>
+          {spans.map(([starts, ends], i) => (
+            <bdi dir="rtl" key={i} className="inline-flex items-center gap-1.5 font-medium tabular-nums">
+              <Clock3 className="size-3.5 text-primary" />{period({starts, ends})}
+            </bdi>
+          ))}
+        </div>
+        {!!weekly.length && (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-sm font-medium text-primary hover:underline">الجدول الأسبوعي</summary>
+            <div className="mt-2 divide-y rounded-lg bg-muted/60 px-3">
+              {weekly.map((s, i) => (
+                <div key={i} className="flex flex-wrap justify-between gap-1 py-2">
+                  <span>{days[s.weekday!]}</span><bdi dir="rtl">{period(s)}</bdi>
+                </div>
+              ))}
+            </div>
           </details>
         )}
       </div>
     );
   }
+  const filtered = query || (!slug && (params.city || specialty));
+  const reset = slug ? "/c/" + slug : "/";
+  function contact(c: Center) {
+    const address = c.address || [c.city, c.area].filter(Boolean).join("، ");
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        {address && <span className="flex items-center gap-1.5 text-muted-foreground"><MapPin className="size-4 shrink-0" />{address}</span>}
+        {c.phone && <a className="flex items-center gap-1.5 font-semibold text-primary hover:underline" href={"tel:" + c.phone}>
+          <Phone className="size-4" /> اتصال <bdi dir="ltr">{c.phone}</bdi>
+        </a>}
+        {c.map_url?.startsWith("https://") && <a className="font-semibold text-primary hover:underline" href={c.map_url}>عرض الخريطة</a>}
+      </div>
+    );
+  }
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-4 pb-20 md:p-8">
-      <nav className="flex items-center justify-between">
-        <a href="/" className="flex gap-2 font-bold text-primary">
-          <Stethoscope /> كشفي · دليل المراكز
-        </a>
-        <a href="/login" className="rounded-xl border bg-white px-4 py-2 text-sm">
-          دخول الموظفين
-        </a>
+    <main className="min-h-dvh pb-14">
+      <nav className="border-b bg-surface">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-8">
+          <a href="/" className="flex items-center gap-2 text-xl font-bold text-primary">
+            <span className="grid size-10 place-items-center rounded-xl bg-primary text-white"><HeartPulse /></span>
+            كشفي <span className="mr-2 hidden border-r pr-4 text-sm font-medium text-muted-foreground sm:block">دليل المراكز والأطباء</span>
+          </a>
+          <Button asChild variant="outline"><a href="/login"><LogIn />دخول الموظفين</a></Button>
+        </div>
       </nav>
-      <section className="space-y-5 rounded-3xl bg-teal-900 p-6 text-white md:p-10">
-        <h1 className="text-3xl font-bold">{selected?.name ?? "ابحث عن طبيب أو عيادة"}</h1>
-        {selected && (
-          <div className="flex flex-wrap gap-4">
-            <p>{selected.address || [selected.city, selected.area].filter(Boolean).join(" · ")}</p>
-            {selected.phone && (
-              <a href={"tel:" + selected.phone} className="flex gap-2">
-                <Phone size={18} />
-                اتصال <span dir="ltr">{selected.phone}</span>
-              </a>
-            )}
-            {selected.map_url?.startsWith("https://") && (
-              <a className="flex gap-2" href={selected.map_url}>
-                <MapPin size={18} />
-                الخريطة
-              </a>
-            )}
+      <section className="relative isolate border-b bg-gradient-to-l from-primary-soft via-teal-50 to-cyan-100/60">
+        <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
+          <div className="absolute -top-20 left-[12%] hidden size-80 place-items-center rounded-full border border-primary/10 shadow-[0_0_0_48px_#0f766e08,0_0_0_96px_#0f766e06] md:grid">
+            <Stethoscope strokeWidth={1.2} className="size-32 -rotate-12 text-primary/20"/>
           </div>
-        )}
-        <form className="flex flex-wrap gap-2 text-slate-900">
-          <input
-            className="min-w-0 flex-auto rounded-xl bg-white p-3"
-            name="q"
-            defaultValue={params.q}
-            aria-label="بحث"
-            placeholder={slug ? "اسم الطبيب أو القسم" : "المركز أو العيادة أو الطبيب أو التخصص"}
-          />
-          {!slug &&
-            (["city", "specialty"] as const).map((key) => (
-              <select
-                className="rounded-xl bg-white p-3"
-                key={key}
-                aria-label={key === "city" ? "المدينة" : "التخصص"}
-                name={key}
-                defaultValue={params[key]}
-              >
-                <option value="">{key === "city" ? "كل المدن" : "كل التخصصات"}</option>
-                {[...new Set(key === "city" ? r.centers.map(cityOf) : r.doctors.map((d) => d.specialty))]
-                  .filter(Boolean)
-                  .map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-              </select>
-            ))}
-          <button className="flex items-center gap-2 rounded-xl bg-teal-200 px-5 py-3 font-bold">
-            <Search size={18} />
-            بحث
-          </button>
-        </form>
+        </div>
+        <div className="mx-auto max-w-6xl px-4 pt-9 pb-16 sm:px-8 sm:pt-14 sm:pb-20">
+          {selected && <a href="/" className="mb-3 inline-block text-sm font-semibold text-primary hover:underline">دليل المراكز والأطباء</a>}
+          <h1 className="text-2xl font-bold leading-relaxed text-teal-950 sm:text-4xl">{selected?.name ?? "ابحث عن طبيب أو عيادة"}</h1>
+          {selected ? contact(selected) : <p className="mt-3 text-sm text-teal-900 sm:text-base">اعرف مواعيد الدوام وموقع العيادة قبل زيارتك.</p>}
+        </div>
       </section>
-      {!items.length && (
-        <p className="rounded-xl border bg-white p-8 text-center">
-          {r.centers.length ? "لا توجد نتائج مطابقة، جرّب اسمًا آخر." : "لا توجد مراكز منشورة حاليًا."}
-        </p>
-      )}
-      {items.map(({ c, units }) => (
-        <article key={c.id} className="space-y-4">
-          {!slug && (
-            <a href={"/c/" + c.slug} className="block border-b py-3">
-              <h2 className="text-xl font-bold text-primary">{c.name} ←</h2>
-              {c.address || [c.city, c.area].filter(Boolean).join(" · ")}
-            </a>
-          )}
-          <div className="grid gap-4 sm:grid-cols-2">
-            {units.map(({ k, docs }) => (
-              <section key={k.id} className="space-y-3 rounded-2xl border bg-white p-5">
-                <a className="text-lg font-bold" href={"/c/" + c.slug}>
-                  {k.name}
-                </a>
-                <p>{k.description}</p>
-                {hours(k, null)}
-                {docs.map((d) => (
-                  <div key={d.id} className="flex gap-4 border-t pt-4">
-                    {d.photo && images.has(d.photo) && (
-                      <img src={images.get(d.photo)} alt="" className="size-14 rounded-full object-cover" />
-                    )}
-                    <div>
-                      <a href={"/c/" + c.slug} className="font-bold">
-                        {d.name}
-                      </a>
-                      <p className="text-sm text-muted-foreground">{d.specialty}</p>
-                      {slug && <p>{d.bio}</p>}
-                      {hours(k, d.id)}
-                    </div>
-                  </div>
-                ))}
-              </section>
-            ))}
+      <div className="relative mx-auto -mt-10 max-w-6xl space-y-6 px-4 sm:px-8">
+        <form key={JSON.stringify(params)} action={reset} className="flex flex-col gap-2 rounded-2xl border bg-surface p-3 shadow-lg shadow-teal-950/5 md:flex-row md:items-center md:p-4">
+          <div className="relative flex-1">
+            <Search className="absolute right-4 top-3.5 size-5 text-muted-foreground" />
+            <Input type="search" className="h-12 pr-12" name="q" defaultValue={params.q} aria-label="بحث" placeholder={slug ? "اسم الطبيب أو القسم" : "اسم المركز أو العيادة أو الطبيب"} />
           </div>
-        </article>
-      ))}
-      <p className="text-center text-xs text-muted-foreground">جميع الأوقات بتوقيت عدن</p>
+          {!slug && (
+            <div className="grid grid-cols-2 gap-2 md:w-2/5">
+              <DirectoryFilter name="city" label="كل المدن" initial={params.city} options={r.centers.map(cityOf)} />
+              <DirectoryFilter name="specialty" label="كل التخصصات" initial={specialty} options={r.doctors.map(d => d.specialty)} />
+            </div>
+          )}
+          <Button type="submit" size="lg" className="px-8"><Search />بحث</Button>
+        </form>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            {filtered ? "نتائج البحث" : selected ? "العيادات والأطباء" : "المراكز الطبية"}
+            <span className="rounded-full bg-secondary px-2.5 text-sm text-primary">{(selected ? items[0]?.units.length ?? 0 : items.length).toLocaleString("ar-YE")}</span>
+          </h2>
+          {filtered && <a className="text-sm font-semibold text-primary hover:underline" href={reset}>مسح البحث والفلاتر</a>}
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays className="size-4" />جميع الأوقات بتوقيت عدن</span>
+        </div>
+        {(!items.length || (selected && !items[0]?.units.length)) && (
+          <Card><EmptyState icon={<Search />} title={filtered ? "لا توجد نتائج مطابقة" : selected ? "لا توجد عيادات منشورة حاليًا" : "لا توجد مراكز منشورة حاليًا"}
+            description={filtered ? "جرّب اسمًا آخر أو غيّر خيارات البحث." : undefined} /></Card>
+        )}
+        {items.map(({c, units}) => (
+          <article key={c.id} className="space-y-4">
+            {!slug && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+                <div className="flex items-start gap-3">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><Hospital /></span>
+                  <div><h3 className="text-xl font-bold"><a className="hover:text-primary" href={"/c/" + c.slug}>{c.name}</a></h3>{contact(c)}</div>
+                </div>
+                <Button asChild variant="outline" className="text-primary"><a href={"/c/" + c.slug}>صفحة المركز <ArrowLeft /></a></Button>
+              </div>
+            )}
+            <div className="grid items-start gap-4 md:grid-cols-2 [&>*:only-child]:col-span-full">
+              {units.map(({k, docs}) => (
+                <Card key={k.id} className="divide-y overflow-hidden rounded-2xl">
+                  <div className="bg-gradient-to-l from-primary-soft/60 to-surface p-5">
+                    <h3 className="flex items-center gap-2 font-bold text-teal-950"><Stethoscope className="size-5 text-primary" />{k.name}</h3>
+                    {k.description && <p className="mt-2 text-sm leading-6 text-muted-foreground">{k.description}</p>}
+                    {hours(k,null)}
+                  </div>
+                  {docs.map(d => (
+                    <div key={d.id} className="flex gap-3 p-4 sm:p-5">
+                      {d.photo && images.has(d.photo) ?
+                        <img src={images.get(d.photo)} alt="" className="size-12 shrink-0 rounded-full object-cover sm:size-14" /> :
+                        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground sm:size-14"><UserRound /></span>}
+                      <div className="min-w-0 flex-1">
+                        <a className="font-bold hover:text-primary" href={"/c/" + c.slug + "#doctor-" + k.id + "-" + d.id} id={"doctor-" + k.id + "-" + d.id}>{d.name}</a>
+                        <p className="mt-0.5 text-sm text-muted-foreground">{d.specialty}</p>
+                        {slug && d.bio && <p className="mt-2 text-sm leading-6">{d.bio}</p>}
+                        {hours(k, d.id)}
+                      </div>
+                    </div>
+                  ))}
+                </Card>
+              ))}
+            </div>
+          </article>
+        ))}
+      </div>
     </main>
   );
 }

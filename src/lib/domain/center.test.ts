@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalize, time, period, intervals, overlaps, available, type CenterData, type Unit } from "./center";
+import { conflictsWithSchedule, normalize, time, period, intervals, overlaps, available, type CenterData, type Unit } from "./center";
 import { can } from "./permissions";
 const clinic = { id: "a", center_id: "c" } as Unit;
 const roster = {
@@ -50,4 +50,15 @@ test("Arabic schedule times distinguish noon, midnight and overnight ranges", ()
   assert.equal(period({ starts: 1320, ends: 120 }), "١٠:٠٠ م – ٠٢:٠٠ ص (اليوم التالي)");
   assert.equal(period({ starts: 1320, ends: 1440 }), "١٠:٠٠ م – ١٢:٠٠ ص (اليوم التالي)");
   assert.equal(period({ starts: 0, ends: 1440 }), "٢٤ ساعة");
+});
+
+test("editing skips only the original shift and checks other clinics and overnight shifts", () => {
+  const existing = { ...roster.slots[0], id: "original" };
+  const changed = { ...existing, starts: 1340 };
+  const adjacent = { ...existing, id: "other", clinic_id: "b", weekday: 0, starts: 60, ends: 180 };
+  assert.equal(conflictsWithSchedule([existing], [changed], existing.id), false);
+  assert.equal(conflictsWithSchedule([existing], [changed]), true);
+  assert.equal(conflictsWithSchedule([existing, adjacent], [changed], existing.id), true);
+  assert.equal(conflictsWithSchedule([], [changed, adjacent]), true);
+  assert.equal(conflictsWithSchedule([{ ...adjacent, doctor_id: "another" }], [changed]), false);
 });

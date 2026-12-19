@@ -127,3 +127,14 @@ export function resolveSlug(
   if (value) return value;
   return (input.published ?? current.published) ? "center-" + crypto.randomUUID().replaceAll("-", "").slice(0, 16) : null;
 }
+
+export function conflictsWithSchedule(
+  slots: Slot[],
+  proposed: Pick<Slot, "doctor_id" | "starts" | "ends" | "weekday">[],
+  editingId?: string,
+) {
+  return proposed.some((value, i) =>
+    slots.some(s => (!editingId || s.id !== editingId) && s.doctor_id === value.doctor_id && overlaps(s, value)) ||
+    proposed.slice(0, i).some(s => s.doctor_id === value.doctor_id && overlaps(s, value)),
+  );
+}
