@@ -23,7 +23,7 @@ export function Duty({ date, query = "", unit = "" }: { date?: string; query?: s
         if (!normalize(k.name + " " + (doc?.name ?? "")).includes(normalize(query))) return [];
         const spans = intervals(r, k, doc?.id ?? null, day);
         const now = day === todayAden() && spans.some(([a, b]) => a <= minuteNow() && minuteNow() < b);
-        if (!spans.length || (!date && !now)) return [];
+        if (!spans.length) return [];
         return [
           <li key={doc?.id ?? "unit"} className="flex flex-wrap items-center gap-2 py-3">
             <span className="font-semibold">{doc.name}</span> {now && <strong className="rounded-full bg-settled-soft px-2 py-1 text-xs text-settled">مداوم الآن</strong>}{" "}
@@ -42,14 +42,14 @@ export function Duty({ date, query = "", unit = "" }: { date?: string; query?: s
   return (
     <section className="space-y-3 rounded-xl border bg-surface p-4 text-sm">
       <div className="flex justify-between">
-        <h2 className="font-bold">{date ? "دوامات اليوم المختار" : "المداومون الآن"}</h2>
+        <h2 className="font-bold">{date ? "دوامات اليوم المختار" : "دوامات اليوم"}</h2>
         {!date && (
           <a className="text-primary" href="/schedules">
             جدول الدوامات ←
           </a>
         )}
       </div>
-      {rows.length ? rows : <p>لا توجد فترات مطابقة.</p>}
+      {rows.length ? rows : <p>{date ? "لا توجد فترات مطابقة." : "لا توجد دوامات اليوم."}</p>}
     </section>
   );
 }
