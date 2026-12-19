@@ -4,4 +4,12 @@ Use Node 24. From the repository root run `npm install`, `npx playwright install
 
 Playwright starts a fresh Next.js build at 127.0.0.1:3011. Keep this port free. The runner copies source into a temporary directory, omits environment files and monitoring instrumentation, substitutes a system font, and selects the in-memory mock repository. It never uses the deployed site or provisions accounts. Tests sign in with the existing mock seed for each role. No database or deployment secrets are required.
 
-The duplicate error is simulated to isolate the form reset. The delayed settlement test holds the actual local patient request until the disabled state is verified. Direct service coverage stops before persistence because direct receipts require Supabase. Daily closing coverage checks the label only. These tests do not replace a staging reconciliation.
+## Coverage and boundaries
+
+- Registration and closing use the real local UI, including full payment, read-only state after reload, and a rejected payment on a closed visit.
+- The patient-switch test simulates a duplicate response. A separate pair of concurrent HTTP submissions exercises the local duplicate rule and verifies one payment. The double-click test holds the request open to verify the save button is disabled.
+- A delayed patient request exercises the settlement loading guard. The closing dialog must show a 2,000 visit remainder separately from a 500 account credit.
+- The accounting test compares changes to daily totals, so seeded transactions do not affect expectations. A 500 prepayment, 3,000 charge, 1,000 payment, 10% discount and 1,200 settlement must leave zero balance. Other cases cover historical permissions, tomorrow’s appointment, rejected past registration and logout.
+- Direct service tests check required patient, overpayment, discount, remaining amount, resets and the submitted JSON. Only the receipt response is stubbed for this flow because direct receipt storage requires Supabase.
+
+These checks include UI and API scenarios. In-memory concurrency cannot establish PostgreSQL transaction isolation. Verify database races, tenant isolation and direct receipt persistence in a dedicated staging project.
