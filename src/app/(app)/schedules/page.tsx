@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/cancel-dialog";
+import { TimeField } from "@/components/shared/time-field";
 import { DateField } from "@/components/shared/date-field";
 import { Duty } from "@/components/duty";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -16,10 +17,6 @@ import { todayAden } from "@/lib/domain/dates";
 import { days, doctorsFor, normalize, period, overlaps, type Slot } from "@/lib/domain/center";
 import { post, errorMessage } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
-const minutes = (value: string) => {
-  const [h, m] = value.split(":").map(Number);
-  return h * 60 + m;
-};
 export default function Schedules() {
   const { data, load } = useLookups(),
     r = data?.center;
@@ -96,8 +93,8 @@ export default function Schedules() {
     const ranges = full
       ? [{ starts: 0, ends: 1440 }]
       : (weekly ? times : [0]).map((i) => ({
-          starts: minutes(String(form.get("from" + i))),
-          ends: minutes(String(form.get("to" + i))),
+          starts: Number(form.get("from" + i)),
+          ends: Number(form.get("to" + i)),
         }));
     if (ranges.some((x) => x.starts === x.ends)) return toast.error("حدّد وقتين مختلفين");
     if (weekly && !week.length) return toast.error("اختر يومًا على الأقل");
@@ -194,7 +191,7 @@ export default function Schedules() {
                   {slots.map((s) => (
                     <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-1 text-sm">
                       <span className="w-16">{days[s.weekday!]}</span>
-                      <bdi dir="ltr" className="flex-1">
+                      <bdi dir="rtl" className="flex-1 tabular-nums">
                         {period(s)}
                       </bdi>
                       {cancel(s)}
@@ -324,10 +321,10 @@ export default function Schedules() {
                     (weekly ? times : [0]).map((i) => (
                       <div key={i} className="grid grid-cols-2 gap-2">
                         <Field label="من" htmlFor={"from" + i}>
-                          <Input type="time" required id={"from" + i} name={"from" + i} defaultValue={i ? "16:00" : "08:00"} />
+                          <TimeField name={"from" + i} label="من" defaultMinutes={(i ? 16 : 8) * 60} />
                         </Field>
                         <Field label="إلى" htmlFor={"to" + i}>
-                          <Input type="time" required id={"to" + i} name={"to" + i} defaultValue={i ? "20:00" : "14:00"} />
+                          <TimeField name={"to" + i} label="إلى" defaultMinutes={(i ? 20 : 14) * 60} />
                         </Field>
                         {weekly && times.length > 1 && (
                           <Button type="button" variant="ghost" onClick={() => setTimes(times.filter((t) => t !== i))}>

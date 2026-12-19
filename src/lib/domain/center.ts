@@ -59,8 +59,12 @@ export function available(data: CenterData | undefined, k: string, id: string) {
     data.scope.some((s) => s.clinic_id === k && s.service_id === id)
   );
 }
+const clockFormat = new Intl.NumberFormat("ar-YE-u-nu-arab", { minimumIntegerDigits: 2 });
+export const clockDigits = (n: number) => clockFormat.format(n);
+
 export function time(m: number) {
-  return [Math.floor(m / 60), m % 60].map((n) => String(n).padStart(2, "0")).join(":");
+  const hour = Math.floor(m / 60) % 24;
+  return `${clockDigits(hour % 12 || 12)}:${clockDigits(m % 60)} ${hour < 12 ? "ص" : "م"}`;
 }
 export function minuteNow() {
   const now = new Date();
@@ -99,7 +103,7 @@ export const days = ["الأحد", "الإثنين", "الثلاثاء", "الأ
 export function period(s: Pick<Slot, "starts" | "ends">) {
   return s.starts === 0 && s.ends === 1440
     ? "٢٤ ساعة"
-    : time(s.starts) + " – " + time(s.ends) + (s.ends < s.starts ? " (اليوم التالي)" : "");
+    : time(s.starts) + " – " + time(s.ends) + (s.ends < s.starts || s.ends === 1440 ? " (اليوم التالي)" : "");
 }
 export function normalize(text: string) {
   return text

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useLookups } from "@/stores/lookups";
 import { todayAden } from "@/lib/domain/dates";
-import { intervals, minuteNow, time, doctorsFor, normalize } from "@/lib/domain/center";
+import { intervals, minuteNow, period, doctorsFor, normalize } from "@/lib/domain/center";
 export function Duty({ date, query = "", unit = "" }: { date?: string; query?: string; unit?: string }) {
   const { data, load } = useLookups();
   const [, tick] = useState(0);
@@ -27,7 +27,7 @@ export function Duty({ date, query = "", unit = "" }: { date?: string; query?: s
         return [
           <li key={doc?.id ?? "unit"} className="flex flex-wrap gap-2">
             {doc?.name ?? "ساعات القسم"} {now && <strong className="text-primary">{doc ? "مداوم الآن" : "مفتوح الآن"}</strong>}{" "}
-            <span dir="ltr">{spans.map(([a, b]) => time(a) + " – " + time(b)).join(" / ")}</span>
+            <bdi dir="rtl">{spans.map(([starts, ends]) => period({ starts, ends })).join(" / ")}</bdi>
           </li>,
         ];
       });

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalize, intervals, overlaps, available, type CenterData, type Unit } from "./center";
+import { normalize, time, period, intervals, overlaps, available, type CenterData, type Unit } from "./center";
 import { can } from "./permissions";
 const clinic = { id: "a", center_id: "c" } as Unit;
 const roster = {
@@ -40,4 +40,14 @@ test("optional public links stay empty until publication and persist on subseque
   assert.match(slug!, /^center-[a-f0-9]{16}$/);
   assert.equal(resolveSlug({ slug }, { published: true }), slug);
   assert.equal(resolveSlug({ slug }, { published: true, slug: "alamal" }), "alamal");
+});
+
+test("Arabic schedule times distinguish noon, midnight and overnight ranges", () => {
+  assert.equal(time(0), "١٢:٠٠ ص");
+  assert.equal(time(12 * 60 + 5), "١٢:٠٥ م");
+  assert.equal(time(1439), "١١:٥٩ م");
+  assert.equal(period({ starts: 480, ends: 840 }), "٠٨:٠٠ ص – ٠٢:٠٠ م");
+  assert.equal(period({ starts: 1320, ends: 120 }), "١٠:٠٠ م – ٠٢:٠٠ ص (اليوم التالي)");
+  assert.equal(period({ starts: 1320, ends: 1440 }), "١٠:٠٠ م – ١٢:٠٠ ص (اليوم التالي)");
+  assert.equal(period({ starts: 0, ends: 1440 }), "٢٤ ساعة");
 });
