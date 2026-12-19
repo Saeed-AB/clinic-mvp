@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/lib/direct.test.ts src/lib/domain/center.test.ts src/lib/domain/balance.test.ts src/lib/data/supabase/supabase-repository.guard.test.ts"
+    "test": "node --import tsx --test src/lib/format/visit-closing.test.ts src/lib/direct.test.ts src/lib/domain/center.test.ts src/lib/domain/balance.test.ts src/lib/data/supabase/supabase-repository.guard.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

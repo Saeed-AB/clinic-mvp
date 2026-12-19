@@ -52,7 +52,7 @@ function ClosingView() {
       {data?.byClinic && (
         <div className="rounded-xl border bg-card p-4 space-y-2">
           <strong>
-            سداد ديون المركز · <Money value={data.settlements ?? 0} />
+            التسديدات العامة للمركز · <Money value={data.settlements ?? 0} />
           </strong>
           {(unit || doctor) && <p>السداد العام خارج إجمالي الفلتر</p>}
           {(lookups?.center?.clinics.length ?? 0) > 1 &&
@@ -178,7 +178,7 @@ function ClosingView() {
                 <Money value={data.collectedFromToday} currency={currency} className="font-semibold" />
               </div>
               <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
-                <span className="text-muted-foreground">منه سداد ديون سابقة</span>
+                <span className="text-muted-foreground">تسديدات عامة ودفعات زيارات سابقة</span>
                 <Money value={data.collectedFromPrevious} currency={currency} className="font-semibold" />
               </div>
             </div>

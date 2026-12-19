@@ -98,7 +98,15 @@ export function DirectSheet({
           onSubmit={e => { e.preventDefault(); void save(); }} className="flex flex-1 min-h-0 flex-col">
           <SheetBody className="space-y-5">
             {row && !row.patient_id && !selection.patient && <p>الاسم المسجل سابقًا · {row.patient_name}</p>}
-            <PatientSection selection={selection} currency={currency} direct onChange={() => setError("")} />
+            <PatientSection selection={selection} currency={currency} direct onChange={() => {
+              setError("");
+              if (selection.patient || selection.quickNew) {
+                setLines([]);
+                setDiscount("");
+                setPayment(null);
+                setMethod(look.paymentMethods.find((m) => m.active)?.id ?? "");
+              }
+            }} />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="2. العيادة (اختياري)" htmlFor="dc">
                 <Select

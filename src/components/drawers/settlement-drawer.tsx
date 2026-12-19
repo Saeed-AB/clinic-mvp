@@ -45,30 +45,38 @@ export function SettlementDrawer() {
 
   useEffect(() => {
     if (!isOpen) return;
+    let current = true;
+    setMethodId("");
     setPatient(null);
     setAmount("");
     setReceiptNo("");
     setNote("");
     setErrors({});
     setServerError(null);
-    loadLookups().then((l) => setMethodId(l?.paymentMethods.find((m) => m.active)?.id ?? ""));
+    loadLookups().then((l) => {
+      if (current) setMethodId(l?.paymentMethods.find((m) => m.active)?.id ?? "");
+    });
     if (payload.patientId) {
       patientsService
         .get(payload.patientId)
         .then((p) => {
+          if (!current) return;
           setPatient(p);
           if (p.balance > 0) setAmount(String(p.balance));
         })
-        .catch((e) => setServerError(errorMessage(e)));
+        .catch((e) => { if (current) setServerError(errorMessage(e)); });
     }
+    return () => { current = false; };
   }, [isOpen, payload.patientId, loadLookups]);
 
+  const ready = !!patient && patient.id === payload.patientId && !saving;
   const value = Number(amount) || 0;
   const after = (patient?.balance ?? 0) - value;
   const over = patient ? value > Math.max(patient.balance, 0) : false;
   const dirty = !!patient && (amount !== String(Math.max(patient.balance, 0)) || !!receiptNo || !!note);
 
   async function save() {
+    if (!ready) return;
     const e: Record<string, string> = {};
     if (!(value > 0)) e.amount = "أدخل المبلغ المدفوع";
     if (!methodId) e.methodId = "اختر طريقة الدفع";
@@ -144,7 +152,7 @@ export function SettlementDrawer() {
           )}
 
           <Field label="المبلغ المدفوع" htmlFor="s-amount" required error={errors.amount}>
-            <MoneyInput id="s-amount" autoFocus value={amount} suffix={CURRENCY_LABEL[currency]} aria-invalid={!!errors.amount} onChange={(e) => setAmount(e.target.value)} />
+            <MoneyInput id="s-amount" disabled={!ready} value={amount} suffix={CURRENCY_LABEL[currency]} aria-invalid={!!errors.amount} onChange={(e) => setAmount(e.target.value)} />
           </Field>
 
           <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2.5 text-sm">
@@ -160,7 +168,7 @@ export function SettlementDrawer() {
           ) : null}
 
           <Field label="طريقة الدفع" htmlFor="s-method" required error={errors.methodId}>
-            <Select value={methodId} onValueChange={setMethodId}>
+            <Select disabled={!ready || !methodId} value={methodId} onValueChange={setMethodId}>
               <SelectTrigger id="s-method" aria-invalid={!!errors.methodId}>
                 <SelectValue placeholder="اختر طريقة الدفع" />
               </SelectTrigger>
@@ -182,7 +190,7 @@ export function SettlementDrawer() {
         </form>
         </SheetBody>
         <SheetFooter>
-          <Button className="w-full" size="lg" loading={saving} disabled={!patient} onClick={save}>
+          <Button className="w-full" size="lg" loading={saving} disabled={!ready} onClick={save}>
             حفظ السداد
           </Button>
         </SheetFooter>

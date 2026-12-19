@@ -175,7 +175,14 @@ export function VisitDrawer() {
               ) : null}
 
               <PatientSection selection={selection} currency={currency} locked={!!payload.patientId}
-                onChange={() => setDirty(true)} />
+                onChange={() => {
+                  setDirty(true);
+                  setServerError(null);
+                  setErrors({});
+                  setPayAmount("");
+                  setPayReceipt("");
+                  setPayMethod(activeMethods[0]?.id ?? "");
+                }} />
 
               {/* 2. التاريخ + 3. الطبيب */}
               <div className="grid gap-4 sm:grid-cols-2">

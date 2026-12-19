@@ -16,6 +16,7 @@ import { Money, Num } from "@/components/shared/money";
 import { MoneyInput } from "@/components/shared/money-input";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/shared/states";
 import { errorMessage } from "@/lib/api/client";
+import { visitClosingMessage } from "@/lib/format/visit-closing";
 import { can } from "@/lib/domain/permissions";
 import { formatDate, formatDateTime } from "@/lib/format/date";
 import { CURRENCY_LABEL, formatMoney, toLatinDigits } from "@/lib/format/money";
@@ -388,11 +389,7 @@ export function VisitDetailsContent({ id, onBack }: { id: string; onBack?: () =>
         open={closeOpen}
         onOpenChange={setCloseOpen}
         title="إغلاق الزيارة؟"
-        description={
-          totals.remaining > 0
-            ? `المتبقي ${formatMoney(totals.remaining, currency)} بيبقى دينًا على المريض. بعد الإغلاق التعديل للمدير فقط.`
-            : "تمت المحاسبة بالكامل. بعد الإغلاق التعديل للمدير فقط."
-        }
+        description={visitClosingMessage(totals.remaining, patient.balance, currency)}
         confirmLabel="إغلاق الزيارة"
         onConfirm={() => run("close", () => visitsService.close(visit.id), "تم إغلاق الزيارة").then(() => undefined)}
       />
