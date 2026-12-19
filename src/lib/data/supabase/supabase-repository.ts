@@ -52,6 +52,32 @@ type DB = Database;
 type Row<T extends keyof DB["public"]["Tables"]> = DB["public"]["Tables"][T]["Row"];
 type PatientsOverviewRow = DB["public"]["Views"]["patients_overview"]["Row"];
 
+type PageResult<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null; count: number | null }>;
+
+// Respect smaller API row limits by advancing only by the actual response length.
+async function readPages<T>(load: (from: number, to: number) => PageResult<T>): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error, count } = await load(rows.length, rows.length + 499);
+    if (error) throw toAppError(error);
+    if (count === null || !data || (!data.length && count > rows.length))
+      throw new AppError("CONFLICT", "تعذر تحميل جميع البيانات، أعد المحاولة");
+    rows.push(...data);
+    if (rows.length >= count) return rows;
+  }
+}
+
+// Keep UUID filters within URL limits even for busy days.
+async function byIds<T>(ids: string[], load: (batch: string[], from: number, to: number) => PageResult<T>): Promise<T[]> {
+  const unique = [...new Set(ids)];
+  const rows: T[] = [];
+  for (let i = 0; i < unique.length; i += 100) {
+    const batch = unique.slice(i, i + 100);
+    rows.push(...await readPages<T>((from, to) => load(batch, from, to)));
+  }
+  return rows;
+}
+
 const timeFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Aden", hour: "2-digit", minute: "2-digit", hour12: false });
 const timeOf = (iso: string) => timeFmt.format(new Date(iso));
 
@@ -331,15 +357,14 @@ export class SupabaseRepository implements Repository {
   private async toVisitRows(rows: Row<"visits">[]): Promise<VisitRow[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((v) => v.id);
-    const { data: totals } = await this.db.from("visit_totals").select("*").in("visit_id", ids);
-    const { data: pays } = await this.db.from("payments").select("*").in("visit_id", ids).eq("is_cancelled", false);
-    const { data: patients } = await this.db
-      .from("patients")
-      .select("*")
-      .in(
-        "id",
-        rows.map((v) => v.patient_id),
-      );
+    const [totals, pays, patients] = await Promise.all([
+      byIds(ids, (batch, from, to) => this.db.from("visit_totals").select("visit_id,total", { count: "exact" })
+        .in("visit_id", batch).order("visit_id").range(from, to)),
+      byIds(ids, (batch, from, to) => this.db.from("payments").select("visit_id,amount", { count: "exact" })
+        .in("visit_id", batch).eq("is_cancelled", false).order("id").range(from, to)),
+      byIds(rows.map(v => v.patient_id), (batch, from, to) => this.db.from("patients").select("*", { count: "exact" })
+        .in("id", batch).order("id").range(from, to)),
+    ]);
     const totalsMap = new Map<string, { total: number }>((totals ?? []).map((t) => [t.visit_id ?? "", { total: t.total ?? 0 }]));
     const paidMap = new Map<string, number>();
     for (const p of pays ?? []) paidMap.set(p.visit_id!, (paidMap.get(p.visit_id!) ?? 0) + p.amount);
@@ -573,11 +598,11 @@ export class SupabaseRepository implements Repository {
   // ———— الزيارات ————
 
   async listVisits(filter: VisitFilter) {
-    let query = this.db.from("visits").select("*").eq("visit_date", filter.date);
-    if (filter.clinicId) query = query.eq("clinic_id", filter.clinicId);
-
-    const { data: all, error } = await query;
-    if (error) throw toAppError(error);
+    const all = await readPages((from, to) => {
+      let query = this.db.from("visits").select("*", { count: "exact" }).eq("visit_date", filter.date);
+      if (filter.clinicId) query = query.eq("clinic_id", filter.clinicId);
+      return query.order("id").range(from, to);
+    });
     const data = (all ?? []).filter(
       (v) => (!filter.status || v.status === filter.status) && (!filter.doctorId || v.doctor_id === filter.doctorId),
     );
@@ -594,17 +619,7 @@ export class SupabaseRepository implements Repository {
 
     // محصّل اليوم هنا = دفعات زيارات اليوم المعروضة فقط (بنفس فلتر الطبيب/الحالة)، وليس كل دفعات
     // العيادة في هذا التاريخ — سداد الديون العامة (settlement) له رقمه الخاص في الإقفال اليومي.
-    const dayVisitIds = rows.map((v) => v.id);
-    let collected = 0;
-    if (dayVisitIds.length) {
-      const { data: pays, error: payErr } = await this.db
-        .from("payments")
-        .select("amount")
-        .eq("is_cancelled", false)
-        .in("visit_id", dayVisitIds);
-      if (payErr) throw toAppError(payErr);
-      collected = (pays ?? []).reduce((s, p) => s + p.amount, 0);
-    }
+    const collected = rows.reduce((sum, row) => sum + row.paid, 0);
 
     const total = rows.length;
     const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -829,7 +844,8 @@ export class SupabaseRepository implements Repository {
       byClinic: DailyClosing["byClinic"];
       settlements: number;
     };
-    const { data: openRows } = await this.db.from("visits").select("*").eq("visit_date", date).eq("status", "open");
+    const openRows = await readPages((from, to) => this.db.from("visits").select("*", { count: "exact" })
+      .eq("visit_date", date).eq("status", "open").order("id").range(from, to));
     const openVisits = await this.toVisitRows(
       (openRows ?? []).filter((v) => (!clinicId || v.clinic_id === clinicId) && (!doctorId || v.doctor_id === doctorId)),
     );

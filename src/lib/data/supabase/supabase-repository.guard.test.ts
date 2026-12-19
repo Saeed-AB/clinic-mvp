@@ -55,3 +55,30 @@ test("failed detail read retries the same registration instead of reporting an e
   }
   assert.deepEqual(calls, ["register_visit_once", "register_visit_once"]);
 });
+
+test("visit totals include all pages even if the API limits responses to two rows", async () => {
+  const { SupabaseRepository } = await import("./supabase-repository");
+  const ids = ["a", "b", "c"];
+  const data: Record<string, { id: string }[]> = {
+    visits: ids.map(id => ({ id, patient_id: id, status: "completed", created_at: "2026-12-19T10:00:00Z" })),
+    patients: ids.map(id => ({ id, full_name: id })),
+    payments: ids.map(id => ({ id, visit_id: id, amount: 500 })),
+    visit_totals: ids.map(id => ({ id, visit_id: id, total: 3000 })),
+  };
+  const client = {
+    from(table: string) {
+      return {
+        select() { return this; }, eq() { return this; }, in() { return this; }, order() { return this; },
+        range(from: number, to: number) {
+          const rows = data[table];
+          return { data: rows.slice(from, Math.min(from + 2, to + 1)), count: rows.length, error: null };
+        },
+      };
+    },
+  };
+  const repo = new SupabaseRepository(client as unknown as ConstructorParameters<typeof SupabaseRepository>[0]);
+  const result = await repo.listVisits({ date: "2026-12-19" });
+  assert.equal(result.total, 3);
+  assert.equal(result.summary.collected, 1500);
+  assert.deepEqual(result.rows.map(row => [row.patientName, row.remaining]), ids.map(id => [id, 2500]));
+});
