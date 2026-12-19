@@ -1,3 +1,5 @@
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { mapEmbed } from "@/lib/domain/center-map";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -36,6 +38,7 @@ export async function Directory({ slug, searchParams }: { slug?: string; searchP
     specialty = slug ? "" : params.specialty;
   const r = await directory(query, slug);
   const selected = slug ? r.centers.find((c) => c.slug === slug) : undefined;
+  const embed = mapEmbed(selected?.map_url);
   if (slug && !selected) notFound();
   const cityOf = (c: Center) => (c.address?.split(/[،,]/).length > 1 ? c.address.split(/[،,]/)[0].trim() : c.city);
   const candidates = selected ? [selected] : r.centers.filter((c) => !params.city || cityOf(c) === params.city);
@@ -100,16 +103,22 @@ export async function Directory({ slug, searchParams }: { slug?: string; searchP
           ))}
         </div>
         {!!weekly.length && (
-          <details className="text-sm">
-            <summary className="cursor-pointer text-sm font-medium text-primary hover:underline">الجدول الأسبوعي</summary>
-            <div className="mt-2 divide-y rounded-lg bg-muted/60 px-3">
-              {weekly.map((s, i) => (
-                <div key={i} className="flex flex-wrap justify-between gap-1 py-2">
-                  <span>{days[s.weekday!]}</span><bdi dir="rtl">{period(s)}</bdi>
+          <Accordion type="single" collapsible>
+            <AccordionItem value="weekly">
+              <AccordionTrigger className="py-2 text-primary">
+                <span className="flex items-center gap-2"><CalendarDays className="size-4" />الجدول الأسبوعي</span>
+              </AccordionTrigger>
+              <AccordionContent className="pb-1">
+                <div className="divide-y rounded-lg bg-muted/60 px-3">
+                  {weekly.map((s, i) => (
+                    <div key={i} className="flex flex-wrap justify-between gap-1 py-2">
+                      <span>{days[s.weekday!]}</span><bdi dir="rtl">{period(s)}</bdi>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </details>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
         )}
       </div>
     );
@@ -124,7 +133,7 @@ export async function Directory({ slug, searchParams }: { slug?: string; searchP
         {c.phone && <a className="flex items-center gap-1.5 font-semibold text-primary hover:underline" href={"tel:" + c.phone}>
           <Phone className="size-4" /> اتصال <bdi dir="ltr">{c.phone}</bdi>
         </a>}
-        {c.map_url?.startsWith("https://") && <a className="font-semibold text-primary hover:underline" href={c.map_url}>عرض الخريطة</a>}
+        {c.map_url?.startsWith("https://") && <a className="font-semibold text-primary hover:underline" href={embed ? "#location" : c.map_url}>عرض الخريطة</a>}
       </div>
     );
   }
@@ -214,6 +223,13 @@ export async function Directory({ slug, searchParams }: { slug?: string; searchP
             </div>
           </article>
         ))}
+        {selected && embed && (
+          <Card id="location" className="scroll-mt-4 overflow-hidden rounded-2xl">
+            <h2 className="flex items-center gap-2 p-4 font-bold"><MapPin className="size-5 text-primary" />موقع المركز</h2>
+            <iframe title={"موقع " + selected.name} src={embed} loading="lazy" allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin" className="h-72 w-full border-0 sm:h-96" />
+          </Card>
+        )}
       </div>
     </main>
   );

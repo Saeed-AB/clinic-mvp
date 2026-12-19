@@ -34,9 +34,18 @@ function TimePart({ label, options, index, onChange }: {
   );
 }
 
-export function TimeField({ name, label, defaultMinutes }: { name: string; label: string; defaultMinutes: number }) {
+export function TimeField({ name, label, defaultMinutes, onValueChange }: {
+  name: string;
+  label: string;
+  defaultMinutes: number;
+  onValueChange?: (minutes: number) => void;
+}) {
   const [value, setValue] = useState(defaultMinutes);
   const [open, setOpen] = useState(false);
+  function change(minutes: number) {
+    setValue(minutes);
+    onValueChange?.(minutes);
+  }
   const hour = Math.floor(value / 60);
   const minute = value % 60;
   const half = Math.floor(hour / 12);
@@ -54,11 +63,11 @@ export function TimeField({ name, label, defaultMinutes }: { name: string; label
         <PopoverContent aria-label={label} className="space-y-3">
           <div className="grid grid-cols-[4rem_4rem_6rem] gap-2">
             <TimePart label="الساعة" options={hours} index={(hour + 11) % 12}
-              onChange={(i) => setValue((half * 12 + (i + 1) % 12) * 60 + minute)} />
+              onChange={(i) => change((half * 12 + (i + 1) % 12) * 60 + minute)} />
             <TimePart label="الدقيقة" options={minutes} index={minute}
-              onChange={(i) => setValue(hour * 60 + i)} />
+              onChange={(i) => change(hour * 60 + i)} />
             <TimePart label="الفترة" options={periods} index={half}
-              onChange={(i) => setValue(i * 720 + value % 720)} />
+              onChange={(i) => change(i * 720 + value % 720)} />
           </div>
           <Button className="w-full" size="sm" onClick={() => setOpen(false)}>تم</Button>
         </PopoverContent>

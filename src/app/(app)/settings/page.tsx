@@ -1,4 +1,5 @@
 "use client";
+import { mapInput, mapEmbed } from "@/lib/domain/center-map";
 import { usePaged } from "@/components/shared/pagination";
 
 import { KeyRound, Pencil, Plus, RotateCcw, Search } from "lucide-react";
@@ -158,15 +159,17 @@ function ClinicTab({ data }: { data: Settings }) {
           label="رابط الموقع على الخريطة"
           htmlFor="c-map"
           className="sm:col-span-2"
-          hint="اختياري · الصق رابط مشاركة الموقع من خرائط Google"
+          hint={form.mapUrl && !mapEmbed(form.mapUrl)
+            ? "سيظهر رابط خارجي فقط. لعرض الخريطة هنا، انسخ كود «تضمين خريطة» من خرائط Google."
+            : "اختياري · الصق رابط التضمين أو كود iframe من خرائط Google ← مشاركة ← تضمين خريطة"}
         >
           <Input
             type="url"
             id="c-map"
             dir="ltr"
-            placeholder="https://maps.app.goo.gl/…"
+            placeholder="https://www.google.com/maps/embed?pb=…"
             value={form.mapUrl ?? ""}
-            onChange={(e) => setForm({ ...form, mapUrl: e.target.value })}
+            onChange={(e) => setForm({ ...form, mapUrl: mapInput(e.target.value) })}
           />
         </Field>
         <Field label="العملة الأساسية" htmlFor="c-currency" hint="تُحفظ العملة مع كل عملية مالية">

@@ -13,6 +13,9 @@ const span = {
   starts: z.number().int().min(0).max(1439),
   ends: z.number().int().min(0).max(1440),
 };
+const weeklyPeriod = z.object({
+  starts: span.starts, ends: span.ends, doctor_id: id, weekday: z.number().int().min(0).max(6),
+});
 const schema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("clinic"),
@@ -27,6 +30,11 @@ const schema = z.discriminatedUnion("action", [
       is_active: flag,
       entry_fee_service_id: id.nullable(),
     }),
+  }),
+  z.object({
+    action: z.literal("clinic-week"),
+    clinic_id: id,
+    values: z.array(weeklyPeriod.extend({ id: id.optional() }).refine(v => v.starts !== v.ends)).min(1),
   }),
   z.object({
     action: z.literal("weekly"),
@@ -56,7 +64,7 @@ export const POST = handler(async ({ actor, req }) => {
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success || !isSupabaseMode()) throw new AppError("VALIDATION", "راجع الحقول والرابط العام");
   const x = parsed.data;
-  if (!["weekly", "exception", "cancel"].includes(x.action) && actor.role !== "admin")
+  if (!["weekly", "clinic-week", "exception", "cancel"].includes(x.action) && actor.role !== "admin")
     throw new AppError("FORBIDDEN", "للمدير فقط");
   const db: SupabaseClient = await createSupabaseServerClient();
   const { data: c } = await db.from("centers").select("id").single();
@@ -66,6 +74,20 @@ export const POST = handler(async ({ actor, req }) => {
     case "clinic":
       res = await db.rpc("save_clinic_catalog", { p_services: x.services, p_id: x.id, p_values: x.values, p_doctors: x.doctors });
       break;
+    case "clinic-week": {
+      const ids = x.values.flatMap(v => v.id ? [v.id] : []);
+      if (ids.length) {
+        const { data: current, error } = await db.from("schedules").select("id")
+          .eq("center_id", c.id).eq("clinic_id", x.clinic_id).in("id", ids);
+        if (error || current?.length !== ids.length)
+          throw new AppError("CONFLICT", "تعذر التحقق من فترات العيادة، حدّث الجدول وحاول مجددًا");
+      }
+      // One statement for the entire edit. The server assigns identifiers for new periods.
+      res = await db.from("schedules").upsert(x.values.map(v => ({
+        ...v, id: v.id ?? crypto.randomUUID(), center_id: c.id, clinic_id: x.clinic_id,
+      })), { onConflict: "id" });
+      break;
+    }
     case "weekly":
       if (x.id && x.values.length !== 1) throw new AppError("VALIDATION", "اختر فترة واحدة للتعديل");
       res = x.id

@@ -1,3 +1,4 @@
+import { mapEmbed, mapInput } from "./center-map";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { conflictsWithSchedule, normalize, time, period, intervals, overlaps, available, type CenterData, type Unit } from "./center";
@@ -61,4 +62,15 @@ test("editing skips only the original shift and checks other clinics and overnig
   assert.equal(conflictsWithSchedule([existing, adjacent], [changed], existing.id), true);
   assert.equal(conflictsWithSchedule([], [changed, adjacent]), true);
   assert.equal(conflictsWithSchedule([{ ...adjacent, doctor_id: "another" }], [changed]), false);
+});
+
+test("center map normalizes Google embeds and keeps unsupported links out of frames", () => {
+  const url = "https://www.google.com/maps/embed?pb=example";
+  assert.equal(mapEmbed(mapInput('<iframe src="' + url + '" width="600"></iframe>')), url);
+  assert.equal(mapEmbed("https://maps.google.com/?q=12,45"), "https://www.google.com/maps?q=12%2C45&output=embed");
+  assert.equal(mapEmbed("https://www.google.com/maps/place/test/data=!3d12.2!4d45.2"), "https://www.google.com/maps?q=12.2%2C45.2&output=embed");
+  assert.equal(mapEmbed("https://maps.app.goo.gl/example"), null);
+  assert.equal(mapEmbed("https://www.google.com.example.org/maps/embed?pb=test"), null);
+  assert.equal(mapEmbed("http://www.google.com/maps/embed?pb=test"), null);
+  assert.equal(mapEmbed(null), null);
 });

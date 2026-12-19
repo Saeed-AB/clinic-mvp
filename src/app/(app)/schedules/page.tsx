@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/cancel-dialog";
 import { TimeField } from "@/components/shared/time-field";
 import { DateField } from "@/components/shared/date-field";
+import { ClinicScheduleSheet } from "@/components/drawers/clinic-schedule-sheet";
 import { Duty } from "@/components/duty";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Plus, CalendarDays, Pencil, Search, Stethoscope, Clock3, Trash2, CalendarPlus } from "lucide-react";
 import { useLookups } from "@/stores/lookups";
 import { todayAden } from "@/lib/domain/dates";
-import { days, doctorsFor, normalize, period, conflictsWithSchedule, type Slot } from "@/lib/domain/center";
+import { days, doctorsFor, normalize, period, conflictsWithSchedule, type Slot, type Unit } from "@/lib/domain/center";
 import { post, errorMessage } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 export default function Schedules() {
@@ -37,6 +38,7 @@ export default function Schedules() {
   const [times, setTimes] = useState([0]);
   const [pending, setPending] = useState<{ cancel: boolean; payload: unknown } | null>(null);
   const [editing, setEditing] = useState<Slot | null>(null);
+  const [editingClinic, setEditingClinic] = useState<Unit | null>(null);
   const [view, setView] = useState("week");
   if (!r) return loading ? <Skeleton className="h-72" /> :
     <ErrorState message="تعذر تحميل جدول الدوامات" onRetry={() => void load(true)} />;
@@ -96,8 +98,9 @@ export default function Schedules() {
       if (!pending?.cancel) {
         setQuery("");
         setUnit("");
-        setView(weekly ? "week" : "exceptions");
+        setView(editingClinic || weekly ? "week" : "exceptions");
       }
+      setEditingClinic(null);
       setOpen(false);
       if (updated) toast.success("تم تحديث الدوامات");
       else toast.warning("تم الحفظ، تعذّر تحديث القائمة. أعد تحميل الصفحة.");
@@ -146,9 +149,9 @@ export default function Schedules() {
   function actions(s: Slot) {
     return (
       <div className="flex items-center gap-1">
-      <Button variant="outline" size="sm" onClick={() => edit(s)} disabled={busy}>
+      {s.weekday == null && <Button variant="outline" size="sm" onClick={() => edit(s)} disabled={busy}>
         <Pencil /> تعديل
-      </Button>
+      </Button>}
       <Button
         aria-label="إلغاء الفترة"
         title="إلغاء الفترة"
@@ -201,6 +204,9 @@ export default function Schedules() {
                 <div><h2 className="flex items-center gap-2 font-bold text-primary"><Stethoscope className="size-5"/>{u.name}</h2>
                   {u.description && <p className="mt-1 text-sm text-muted-foreground">{u.description}</p>}
                 </div>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => setEditingClinic(u)}>
+                  <Pencil /> تعديل دوامات العيادة
+                </Button>
               </CardHeader>
               <div className="divide-y">
                 {entries.map(doc => (
@@ -246,6 +252,10 @@ export default function Schedules() {
           </Card>
         </TabsContent>
       </Tabs>
+      {editingClinic && (
+        <ClinicScheduleSheet clinic={editingClinic} roster={r} busy={busy}
+          close={() => setEditingClinic(null)} save={save} />
+      )}
       <Sheet open={open} onOpenChange={(v) => !busy && setOpen(v)}>
         <SheetContent busy={busy}>
           <SheetHeader>
