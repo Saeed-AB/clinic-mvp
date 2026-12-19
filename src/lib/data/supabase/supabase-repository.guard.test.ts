@@ -27,3 +27,31 @@ test("كل .update() في supabase-repository.ts مقيّد بـ .eq()/.in()/.ma
   }
   assert.deepEqual(offenders, [], `وُجد .update() بدون شرط صف:\n${offenders.join("\n")}`);
 });
+
+test("failed detail read retries the same registration instead of reporting an empty bill", async () => {
+  const { SupabaseRepository } = await import("./supabase-repository");
+  const calls: string[] = [];
+  const requestId = crypto.randomUUID();
+  const client = {
+    rpc(name: string, args: { p_request_id: string }) {
+      calls.push(name);
+      assert.equal(args.p_request_id, requestId);
+      return { data: "visit", error: null };
+    },
+    from(table: string) {
+      return { select: () => ({ eq: () => {
+        if (table === "visits") return { maybeSingle: () => ({ data: { id: "visit" }, error: null }) };
+        if (table === "visit_services") return { data: [], error: null };
+        if (table === "payments") return { data: null, error: { message: "VALIDATION:تعذر تحميل الدفعات" } };
+        throw new Error("unexpected read");
+      } }) };
+    },
+  };
+  const repo = new SupabaseRepository(client as unknown as ConstructorParameters<typeof SupabaseRepository>[0]);
+  for (let i = 0; i < 2; i++) {
+    await assert.rejects(repo.createVisit({ id: "u", role: "admin", name: "QA" }, {
+      requestId, patientId: "p", clinicId: "c", doctorId: "d", date: "2026-12-19", services: [],
+    }), /تعذر تحميل الدفعات/);
+  }
+  assert.deepEqual(calls, ["register_visit_once", "register_visit_once"]);
+});

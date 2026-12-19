@@ -73,8 +73,10 @@ function cleanText(t?: string | null): string | null {
 }
 
 export class MockRepository implements Repository {
+  constructor(private readonly transaction?: Db) {}
+
   private get db(): Db {
-    return getDb();
+    return this.transaction ?? getDb();
   }
 
   private newId(prefix: string) {
@@ -509,6 +511,27 @@ export class MockRepository implements Repository {
   }
 
   async createVisit(actor: Actor, input: VisitInput) {
+    const db = this.db;
+    const signature = JSON.stringify([actor.id, input]);
+    const prior = db.visitRequests?.get(input.requestId);
+    if (prior) {
+      if (prior.signature !== signature) throw new AppError("CONFLICT", "استُخدم معرّف الزيارة لطلب مختلف");
+      return this.details(this.findVisit(prior.visitId));
+    }
+    // Stage only append-only collections and counters. No await before publishing.
+    const staged: Db = {
+      ...db, counters: { ...db.counters }, visitQueuePositions: { ...db.visitQueuePositions },
+      visits: db.visits.slice(), visitServices: db.visitServices.slice(), patients: db.patients.slice(),
+      payments: db.payments.slice(), auditLogs: db.auditLogs.slice(),
+      paymentRequests: new Map(db.paymentRequests), visitRequests: new Map(db.visitRequests),
+    };
+    const result = new MockRepository(staged).registerVisit(actor, input);
+    staged.visitRequests!.set(input.requestId, { signature, visitId: result.visit.id });
+    Object.assign(db, staged);
+    return result;
+  }
+
+  private registerVisit(actor: Actor, input: VisitInput) {
     const today = todayAden();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new AppError("VALIDATION", "تاريخ الزيارة غير صحيح");
     if (input.date < today) throw new AppError("VALIDATION", "لا يمكن تسجيل زيارة بتاريخ سابق");

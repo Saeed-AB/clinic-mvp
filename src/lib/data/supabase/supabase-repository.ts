@@ -623,49 +623,21 @@ export class SupabaseRepository implements Repository {
     };
   }
 
-  async createVisit(actor: Actor, input: VisitInput): Promise<VisitDetails> {
+  async createVisit(_actor: Actor, input: VisitInput): Promise<VisitDetails> {
     if (!input.clinicId) throw new AppError("VALIDATION", "اختر العيادة");
-    let patientId = input.patientId ?? null;
-    if (!patientId && input.newPatient) {
-      const p = await this.createPatient(actor, input.newPatient);
-      patientId = p.id;
-    }
-    if (!patientId) throw new AppError("VALIDATION", "اختر المريض أو أضف مريضًا جديدًا");
-
-    const res = await this.db.rpc("create_visit", {
-      p_patient_id: patientId,
-      p_clinic_id: input.clinicId,
-      p_doctor_id: input.doctorId || null,
-      p_date: input.date,
-    });
-    const visit = assertNoError(res) as Row<"visits">;
-
-    for (const s of input.services ?? []) {
-      assertNoError(
-        await this.db.rpc("add_visit_service", { p_visit_id: visit.id, p_service_id: s.serviceId, p_price: s.price }),
-      );
-    }
-    if (input.payment && input.payment.amount > 0) {
-      if (visit.status !== "open") throw new AppError("VALIDATION", "الدفع يكون عند حضور المريض، وليس للزيارة المجدولة");
-      assertNoError(
-        await this.db.rpc("add_payment_once", {
-          p_visit_id: visit.id,
-          p_request_id: input.payment.requestId!,
-          p_amount: input.payment.amount,
-          p_method_id: input.payment.methodId,
-          p_receipt_no: input.payment.receiptNo ?? undefined,
-          p_note: input.payment.note ?? undefined,
-        }),
-      );
-    }
-    return this.details(visit.id);
+    const { requestId, ...payload } = input;
+    const visitId = assertNoError(await this.db.rpc("register_visit_once", {
+      p_request_id: requestId,
+      p_input: payload as unknown as import("./database.types").Json,
+    }));
+    return this.details(visitId as string);
   }
 
   private async details(visitId: string): Promise<VisitDetails> {
     const { data: visitRow, error } = await this.db.from("visits").select("*").eq("id", visitId).maybeSingle();
     if (error || !visitRow) throw toAppError(error ?? { message: "NOT_FOUND:الزيارة غير موجودة" });
-    const { data: serviceRows } = await this.db.from("visit_services").select("*").eq("visit_id", visitId);
-    const { data: paymentRows } = await this.db.from("payments").select("*").eq("visit_id", visitId);
+    const serviceRows = assertNoError(await this.db.from("visit_services").select("*").eq("visit_id", visitId));
+    const paymentRows = assertNoError(await this.db.from("payments").select("*").eq("visit_id", visitId));
     const clinic = await this.getClinic();
     const visit = mapVisit(visitRow);
     const patient = await this.getPatient(visit.patientId);

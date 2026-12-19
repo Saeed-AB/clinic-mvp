@@ -106,7 +106,7 @@ async function newFile(page: Page) {
 
 function appointment(patientId: string, offset = 0) {
   return {
-    patientId, date: addDays(todayAden(), offset), doctorId: "d_1",
+    requestId: crypto.randomUUID(), patientId, date: addDays(todayAden(), offset), doctorId: "d_1",
     services: [{ serviceId: "s_entry", price: 3000 }],
   };
 }
@@ -175,8 +175,13 @@ test("concurrent submissions create only one visit and one payment", async ({ pa
   const data = { ...appointment(id), payment: { amount: 1000, requestId: crypto.randomUUID(), methodId: "pm_cash" } };
   const submit = () => page.request.post("/api/visits", { data });
   const results = await Promise.all([submit(), submit()]);
-  expect(results.map(r => r.status()).sort()).toEqual([200, 400]);
-  expect((await results.find(r => !r.ok())!.json()).error.message).toContain("مسجّل بالفعل");
+  expect(results.map(r => r.status())).toEqual([200, 200]);
+  const [first, retry] = await Promise.all(results.map(async r => (await r.json()).data));
+  expect(retry.visit.id).toBe(first.visit.id);
+  expect(retry.payments[0].id).toBe(first.payments[0].id);
+  const duplicate = await page.request.post("/api/visits", { data: appointment(id) });
+  expect(duplicate.status()).toBe(400);
+  expect((await duplicate.json()).error.message).toContain("مسجّل بالفعل");
   expect((await read(page, "patients/" + id)).balance).toBe(2000);
   const closing = await read(page, "daily-closing");
   expect(closing.transactions.filter((t: {patientId: string}) => t.patientId === id)).toHaveLength(1);
@@ -300,3 +305,74 @@ test("receptionist: retries count once, independent receipts count twice", async
   expect((await page.request.post(url, { data: { ...data, requestId: crypto.randomUUID() } })).ok()).toBeTruthy();
   expect((await read(page, "patients/" + id)).balance).toBe(-1000);
 });
+
+test("lost registration response returns the original new patient, visit and receipt", async ({ page }) => {
+  await login(page, "receptionist");
+  await visit(page);
+  await page.locator("#v-amount").fill("1500");
+  let first: { patient: { id: string }; visit: { id: string }; payments: { id: string }[] };
+  await page.route("**/api/visits", async route => {
+    const response = await route.fetch();
+    expect(response.ok()).toBeTruthy();
+    first = (await response.json()).data;
+    await route.abort("connectionfailed");
+  }, { times: 1 });
+  const failure = page.waitForEvent("requestfailed", r => r.url().endsWith("/api/visits"));
+  await click(page, "تسجيل الحضور");
+  await failure;
+  await expect(page.locator("#v-amount")).toHaveValue("1500");
+  const saved = page.waitForResponse(r => r.url().endsWith("/api/visits") && r.request().method() === "POST");
+  await click(page, "تسجيل الحضور");
+  const retry = (await (await saved).json()).data;
+  expect(retry.visit.id).toBe(first!.visit.id);
+  expect(retry.patient.id).toBe(first!.patient.id);
+  expect(retry.payments[0].id).toBe(first!.payments[0].id);
+  expect((await read(page, "patients/" + retry.patient.id)).balance).toBe(1500);
+});
+
+test("two registrar sessions with independent requests cannot duplicate a visit", async ({ page, browser }) => {
+  const second = await browser.newPage({ baseURL: "http://127.0.0.1:3011" });
+  try {
+    await Promise.all([login(page, "receptionist"), login(second, "receptionist")]);
+    const id = await newFile(page);
+    const sessions = [page, second];
+    const created = await Promise.all(sessions.map(p => p.request.post("/api/visits", { data: appointment(id) })));
+    expect(created.map(r => r.status()).sort()).toEqual([200, 400]);
+    const paid = await Promise.all(sessions.map(p => p.request.post("/api/patients/" + id + "/settlements", {
+      data: { amount: 500, methodId: "pm_cash", requestId: crypto.randomUUID() },
+    })));
+    expect(paid.every(r => r.ok())).toBeTruthy();
+    expect((await read(page, "patients/" + id)).balance).toBe(2000);
+  } finally {
+    await second.close();
+  }
+});
+
+for (const lost of [false, true]) {
+  test("retry interrupted settlement, already committed = " + lost, async ({ page }) => {
+    await login(page, "receptionist");
+    const id = await newFile(page);
+    expect((await page.request.post("/api/visits", { data: appointment(id) })).ok()).toBeTruthy();
+    await page.goto("/patients/" + id);
+    await click(page, "تسجيل سداد");
+    const amount = page.locator("#s-amount");
+    await expect(amount).toHaveValue("3000");
+    await amount.fill("500");
+    let key = "";
+    await page.route("**/api/patients/" + id + "/settlements", async route => {
+      key = route.request().postDataJSON().requestId;
+      if (lost) expect((await route.fetch()).ok()).toBeTruthy();
+      await route.abort("connectionfailed");
+    }, { times: 1 });
+    const failure = page.waitForEvent("requestfailed", r => r.url().endsWith("/settlements"));
+    await click(page, "حفظ السداد");
+    await failure;
+    await expect(amount).toHaveValue("500");
+    expect((await read(page, "patients/" + id)).balance).toBe(lost ? 2500 : 3000);
+    const saved = page.waitForResponse(r => r.url().endsWith("/settlements") && r.request().method() === "POST");
+    await click(page, "حفظ السداد");
+    const result = await saved;
+    expect(result.request().postDataJSON().requestId).toBe(key);
+    expect((await result.json()).data.balance).toBe(2500);
+  });
+}

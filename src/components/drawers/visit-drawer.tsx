@@ -115,14 +115,16 @@ export function VisitDrawer() {
     setSaving(true);
     try {
       const amount = Number(payAmount || 0);
+      const key = requestId.current ||= crypto.randomUUID();
       const v = await visitsService.create({
+        requestId: key,
         patientId: selected.patient?.id ?? null,
         newPatient: selected.newPatient,
         date,
         clinicId: clinicId || undefined,
         doctorId,
         services: lines.map((l) => ({ serviceId: l.serviceId, price: Number(l.price) || 0 })),
-        payment: isToday && amount > 0 ? { requestId: requestId.current ||= crypto.randomUUID(), amount, methodId: payMethod, receiptNo: payReceipt || null } : null,
+        payment: isToday && amount > 0 ? { requestId: key, amount, methodId: payMethod, receiptNo: payReceipt || null } : null,
       });
       bump();
       setDirty(false);

@@ -57,6 +57,7 @@ export const paymentSchema = settlementEditSchema.omit({ reason: true }).extend(
 
 export const visitSchema = z
   .object({
+    requestId: z.string().uuid("حدّث الصفحة ثم أعد فتح الزيارة"),
     patientId: z.string().optional().nullable(),
     newPatient: patientSchema.optional().nullable(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "التاريخ غير صحيح"),
@@ -65,7 +66,7 @@ export const visitSchema = z
     services: z.array(z.object({ serviceId: z.string().min(1), price: money })).default([]),
     payment: paymentSchema.optional().nullable(),
   })
-  .refine((v) => v.patientId || v.newPatient, { message: "اختر المريض أو أضف مريضًا جديدًا", path: ["patientId"] });
+  .refine((v) => Boolean(v.patientId) !== Boolean(v.newPatient), { message: "اختر المريض أو أضف مريضًا جديدًا", path: ["patientId"] });
 
 export const serviceLineSchema = z.object({ serviceId: z.string().min(1, "اختر الخدمة"), price: money });
 export const priceSchema = z.object({ price: money });

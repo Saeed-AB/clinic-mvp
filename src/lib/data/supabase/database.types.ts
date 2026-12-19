@@ -1105,6 +1105,10 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      register_visit_once: {
+        Args: { p_input: Json; p_request_id: string };
+        Returns: string;
+      };
       create_visit: {
         Args: { p_date: string; p_clinic_id: string; p_doctor_id: string | null; p_patient_id: string };
         Returns: {

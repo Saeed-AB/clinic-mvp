@@ -61,6 +61,7 @@ export interface PaymentInput {
 }
 
 export interface VisitInput {
+  requestId: string;
   clinicId?: string;
   patientId?: string | null;
   newPatient?: PatientInput | null;

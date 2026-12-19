@@ -23,3 +23,10 @@ Require explicit approval. Verify constraints, relationships, authorization and 
 
 ## Outstanding verification
 Migration inventory, foreign keys and unique constraints, indexes, RLS, functions/triggers, direct-service persistence, financial views, number allocation/concurrency and storage policies. No live database verification was performed in the preliminary audit.
+
+## Visit registration
+Apply 20261219193000_register_visit_once.sql before deploying the client. The migration adds a private request table and a new RPC. It leaves existing data and functions intact. Roll back the client first if necessary and retain the request history.
+
+POST /api/visits uses a UUID per submission. register_visit_once commits the optional new patient, visit, services and initial payment in a single transaction using the existing authorized functions. The center and actor come from the session. A unique center/request pair serializes retries. A matching fingerprint returns the same visit ID, and a changed request or actor conflicts. Failure rolls back the reservation. Visit details are fetched after commit.
+
+Retry an uncertain result in the same open drawer without changing fields. Reloading or reopening creates a new key. Check the patient record before re-entering an uncertain registration after a reload. A separate submission still follows the existing same-day duplicate rules.
