@@ -45,12 +45,15 @@ export const patientSchema = z.object({
 });
 export type PatientForm = z.input<typeof patientSchema>;
 
-export const paymentSchema = z.object({
+export const settlementEditSchema = z.object({
+  reason: z.string().trim().max(300).optional(),
   amount: positiveMoney,
   methodId: z.string().min(1, "اختر طريقة الدفع"),
   receiptNo: optionalText,
   note: optionalText,
 });
+
+export const paymentSchema = settlementEditSchema.omit({ reason: true }).extend({ requestId: z.string().uuid() });
 
 export const visitSchema = z
   .object({

@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+
 import { ArrowRight, Ban, Check, CheckCircle2, Lock, Pencil, Plus, Printer, UserCheck, X } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
@@ -564,8 +566,9 @@ function AddPaymentRow({
   remaining: number;
   currency: VisitDetails["visit"]["currency"];
   methods: { id: string; name: string }[];
-  onAdd: (input: { amount: number; methodId: string; receiptNo: string | null }) => Promise<void>;
+  onAdd: (input: { requestId: string; amount: number; methodId: string; receiptNo: string | null }) => Promise<void>;
 }) {
+  const requestId = useRef("");
   const [amount, setAmount] = useState(remaining > 0 ? String(remaining) : "");
   const [methodId, setMethodId] = useState(methods[0]?.id ?? "");
   const [receipt, setReceipt] = useState("");
@@ -608,7 +611,8 @@ function AddPaymentRow({
             setErr(null);
             setBusy(true);
             try {
-              await onAdd({ amount: n, methodId: methodId || methods[0]?.id, receiptNo: receipt || null });
+              await onAdd({ requestId: requestId.current ||= crypto.randomUUID(), amount: n, methodId: methodId || methods[0]?.id, receiptNo: receipt || null });
+              requestId.current = "";
               setAmount("");
               setReceipt("");
             } catch {

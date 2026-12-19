@@ -25,6 +25,7 @@ export interface Db {
   patients: Patient[];
   visits: Visit[];
   visitServices: VisitService[];
+  paymentRequests?: Map<string, { signature: string; payment: Payment }>;
   payments: Payment[];
   openingBalances: OpeningBalance[];
   auditLogs: AuditLog[];

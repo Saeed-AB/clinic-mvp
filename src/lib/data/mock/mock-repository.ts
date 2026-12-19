@@ -222,6 +222,14 @@ export class MockRepository implements Repository {
   }
 
   private makePayment(actor: Actor, patientId: string, visitId: string | null, input: PaymentInput): Payment {
+    if (!input.requestId) throw new AppError("VALIDATION", "معرّف الدفعة مطلوب");
+    const requests = (this.db.paymentRequests ??= new Map());
+    const signature = JSON.stringify([actor.id, patientId, visitId, input.amount, input.methodId, cleanText(input.receiptNo), cleanText(input.note)]);
+    const prior = requests.get(input.requestId);
+    if (prior) {
+      if (prior.signature !== signature) throw new AppError("CONFLICT", "استُخدم معرّف الدفعة لعملية مختلفة");
+      return prior.payment;
+    }
     this.validatePayment(input);
     const pay: Payment = {
       id: this.newId("pay"),
@@ -240,6 +248,7 @@ export class MockRepository implements Repository {
       cancelledBy: null,
     };
     this.db.payments.push(pay);
+    requests.set(input.requestId, { signature, payment: pay });
     this.audit(actor, "create", "payment", pay.id, null, pay);
     return pay;
   }
@@ -445,14 +454,16 @@ export class MockRepository implements Repository {
     if (!p) throw new AppError("NOT_FOUND", "الدفعة غير موجودة");
     if (p.kind !== "settlement") throw new AppError("VALIDATION", "هذه العملية لدفعات السداد العام فقط");
     if (p.cancelled) throw new AppError("CONFLICT", "لا يمكن تعديل دفعة ملغاة");
-    assertCan(actor, "settlement.edit");
+    assertCan(actor, "settlement.edit", { settlementDate: p.createdAt });
+    if (adenDate(p.createdAt) !== todayAden() && (input.reason?.trim().length ?? 0) < 3)
+      throw new AppError("VALIDATION", "اذكر سبب تعديل التسديد السابق");
     this.validatePayment(input);
     const before = { ...p };
     p.amount = input.amount;
     p.methodId = input.methodId;
     p.receiptNo = cleanText(input.receiptNo);
     p.note = cleanText(input.note);
-    this.audit(actor, "update", "payment", p.id, before, { ...p });
+    this.audit(actor, "update", "payment", p.id, before, { ...p, reason: input.reason?.trim() });
     return this.getPatient(p.patientId);
   }
 
@@ -673,6 +684,9 @@ export class MockRepository implements Repository {
     if (!Number.isInteger(input.price) || input.price < 0) throw new AppError("VALIDATION", "سعر الخدمة غير صحيح");
     const before = { ...row };
     row.price = input.price;
+    const previous = { ...v };
+    v.discount = clampDiscount(v.discount, servicesTotal(this.visitServices(v.id)));
+    if (v.discount !== previous.discount) this.audit(actor, "discount", "visit", v.id, previous, { ...v });
     this.audit(actor, "update", "visitService", row.id, before, { ...row });
     return this.details(v);
   }
@@ -720,7 +734,7 @@ export class MockRepository implements Repository {
     if (!p) throw new AppError("NOT_FOUND", "الدفعة غير موجودة");
     if (p.cancelled) throw new AppError("CONFLICT", "الدفعة ملغاة مسبقًا");
     const v = p.visitId ? this.findVisit(p.visitId) : null;
-    assertCan(actor, "payment.cancel", { visitStatus: v?.status, isSettlement: !p.visitId });
+    assertCan(actor, "payment.cancel", { visitStatus: v?.status, isSettlement: !p.visitId, settlementDate: p.createdAt });
     if (!reason?.trim()) throw new AppError("VALIDATION", "اذكر سبب الإلغاء");
     const before = { ...p };
     p.cancelled = true;
@@ -876,6 +890,9 @@ export class MockRepository implements Repository {
     assertCan(actor, "settings.manage");
     const before = { ...this.db.clinic };
     if (input.name !== undefined && !input.name.trim()) throw new AppError("VALIDATION", "اسم العيادة مطلوب");
+    if (input.currency && input.currency !== this.db.clinic.currency &&
+        (this.db.visits.length || this.db.payments.length || this.db.openingBalances.length))
+      throw new AppError("CONFLICT", "لا يمكن تغيير العملة بعد تسجيل أول زيارة أو حركة مالية");
     Object.assign(this.db.clinic, input,{slug:resolveSlug(this.db.clinic,input)??""});
     this.audit(actor, "update", "clinic", this.db.clinic.id, before, { ...this.db.clinic });
     return this.db.clinic;

@@ -1,4 +1,6 @@
 "use client";
+
+import { useRef } from "react";
 import { ConfirmDialog } from "@/components/shared/cancel-dialog";
 
 import { PatientSection, usePatientSelection } from "./patient-section";
@@ -38,6 +40,7 @@ export function VisitDrawer() {
   const [payReceipt, setPayReceipt] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
+  const requestId = useRef("");
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [guard, setGuard] = useState(false);
@@ -76,6 +79,7 @@ export function VisitDrawer() {
   // تهيئة عند الفتح
   useEffect(() => {
     if (!isOpen) return;
+    requestId.current = "";
     setDate(todayAden());
     setPayAmount("");
     setPayReceipt("");
@@ -118,7 +122,7 @@ export function VisitDrawer() {
         clinicId: clinicId || undefined,
         doctorId,
         services: lines.map((l) => ({ serviceId: l.serviceId, price: Number(l.price) || 0 })),
-        payment: isToday && amount > 0 ? { amount, methodId: payMethod, receiptNo: payReceipt || null } : null,
+        payment: isToday && amount > 0 ? { requestId: requestId.current ||= crypto.randomUUID(), amount, methodId: payMethod, receiptNo: payReceipt || null } : null,
       });
       bump();
       setDirty(false);

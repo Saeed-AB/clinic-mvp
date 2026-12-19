@@ -52,13 +52,13 @@ function ClosingView() {
       {data?.byClinic && (
         <div className="rounded-xl border bg-card p-4 space-y-2">
           <strong>
-            التسديدات العامة للمركز · <Money value={data.settlements ?? 0} />
+            التسديدات العامة للمركز · <Money value={data.settlements ?? 0} currency={currency} />
           </strong>
           {(unit || doctor) && <p>السداد العام خارج إجمالي الفلتر</p>}
           {(lookups?.center?.clinics.length ?? 0) > 1 &&
             data.byClinic.map((k) => (
               <p key={k.name}>
-                {k.name} · {k.visits} زيارة · خدمات <Money value={k.services} /> · محصّل <Money value={k.paid} />
+                {k.name} · {k.visits} زيارة · خدمات <Money value={k.services} currency={currency} /> · محصّل <Money value={k.paid} currency={currency} />
               </p>
             ))}
         </div>

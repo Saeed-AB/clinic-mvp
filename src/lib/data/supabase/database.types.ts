@@ -317,6 +317,7 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           currency: Database["public"]["Enums"]["currency_code"];
+          edit_reason: string | null;
           id: string;
           is_cancelled: boolean;
           kind: Database["public"]["Enums"]["payment_kind"];
@@ -335,6 +336,7 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           currency: Database["public"]["Enums"]["currency_code"];
+          edit_reason?: string | null;
           id?: string;
           is_cancelled?: boolean;
           kind: Database["public"]["Enums"]["payment_kind"];
@@ -598,6 +600,7 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           currency: Database["public"]["Enums"]["currency_code"];
+          edit_reason?: string | null;
           discount_amount: number;
           discount_by: string | null;
           clinic_id: string;
@@ -850,6 +853,39 @@ export type Database = {
     Functions: {
       add_opening_balance: {
         Args: { p_amount: number; p_note?: string; p_patient_id: string };
+        Returns: string;
+      };
+      add_payment_once: {
+        Args: {
+          p_amount: number;
+          p_method_id: string;
+          p_note?: string;
+          p_receipt_no?: string;
+          p_request_id: string;
+          p_visit_id: string;
+        };
+        Returns: string;
+      };
+      add_settlement_once: {
+        Args: {
+          p_amount: number;
+          p_method_id: string;
+          p_note?: string;
+          p_patient_id: string;
+          p_receipt_no?: string;
+          p_request_id: string;
+        };
+        Returns: string;
+      };
+      correct_settlement: {
+        Args: {
+          p_amount: number;
+          p_method_id: string;
+          p_note?: string;
+          p_payment_id: string;
+          p_reason?: string;
+          p_receipt_no?: string;
+        };
         Returns: string;
       };
       add_payment: {

@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+
 import { AlertTriangle, History } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -37,6 +39,7 @@ export function SettlementDrawer() {
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
+  const requestId = useRef("");
   const [saving, setSaving] = useState(false);
   const [guard, setGuard] = useState(false);
 
@@ -45,6 +48,7 @@ export function SettlementDrawer() {
 
   useEffect(() => {
     if (!isOpen) return;
+    requestId.current = "";
     let current = true;
     setMethodId("");
     setPatient(null);
@@ -85,7 +89,7 @@ export function SettlementDrawer() {
     setSaving(true);
     setServerError(null);
     try {
-      const updated = await patientsService.settle(patient.id, { amount: value, methodId, receiptNo: receiptNo || null, note: note || null });
+      const updated = await patientsService.settle(patient.id, { requestId: requestId.current ||= crypto.randomUUID(), amount: value, methodId, receiptNo: receiptNo || null, note: note || null });
       bump();
       close();
       if (updated.balance <= 0 && patient.balance > 0) {

@@ -52,6 +52,8 @@ export interface PatientInput {
 }
 
 export interface PaymentInput {
+  requestId?: string;
+  reason?: string;
   amount: number;
   methodId: string;
   receiptNo?: string | null;

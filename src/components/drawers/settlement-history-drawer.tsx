@@ -23,11 +23,15 @@ import { patientsService } from "@/lib/services/patients";
 import { visitsService } from "@/lib/services/visits";
 import type { Currency, PatientSummary, PaymentView } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { can } from "@/lib/domain/permissions";
+import { adenDate, todayAden } from "@/lib/domain/dates";
+import { useSession } from "@/stores/session";
 import { useDrawers } from "@/stores/drawers";
 import { useLookups } from "@/stores/lookups";
 
 export function SettlementHistoryDrawer() {
   const { open, payload, close, bump } = useDrawers();
+  const role = useSession(s => s.user?.role);
   const isOpen = open === "settlementHistory";
   const lookups = useLookups((s) => s.data);
   const currency = lookups?.clinic.currency ?? "YER";
@@ -114,6 +118,8 @@ export function SettlementHistoryDrawer() {
                       <Td className="text-end whitespace-nowrap">
                         {p.cancelled ? (
                           <CancelledBadge reason={p.cancelReason} />
+                        ) : !can(role, "settlement.edit", { settlementDate: p.createdAt }) ? (
+                          <span className="text-xs text-muted-foreground">للمدير فقط</span>
                         ) : (
                           <span className="flex items-center justify-end gap-1">
                             <Button variant="ghost" size="icon" aria-label="تعديل الدفعة" title="تعديل الدفعة" onClick={() => setEditing(p)}>
@@ -179,6 +185,8 @@ function EditSettlementDialog({
   const [amount, setAmount] = useState("");
   const [methodId, setMethodId] = useState("");
   const [receiptNo, setReceiptNo] = useState("");
+  const [reason, setReason] = useState("");
+  const historical = payment && adenDate(payment.createdAt) !== todayAden();
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -189,6 +197,7 @@ function EditSettlementDialog({
     setAmount(String(payment.amount));
     setMethodId(payment.methodId);
     setReceiptNo(payment.receiptNo ?? "");
+    setReason("");
     setNote(payment.note ?? "");
     setErrors({});
     setServerError(null);
@@ -200,12 +209,13 @@ function EditSettlementDialog({
     const e: Record<string, string> = {};
     if (!(value > 0)) e.amount = "أدخل مبلغًا أكبر من صفر";
     if (!methodId) e.methodId = "اختر طريقة الدفع";
+    if (historical && reason.trim().length < 3) e.reason = "اذكر سبب التعديل (3 أحرف على الأقل)";
     setErrors(e);
     if (Object.keys(e).length) return;
     setBusy(true);
     setServerError(null);
     try {
-      await visitsService.editSettlement(payment.id, { amount: value, methodId, receiptNo: receiptNo || null, note: note || null });
+      await visitsService.editSettlement(payment.id, { reason: reason.trim() || undefined, amount: value, methodId, receiptNo: receiptNo || null, note: note || null });
       onSaved();
     } catch (err) {
       setServerError(errorMessage(err));
@@ -246,6 +256,11 @@ function EditSettlementDialog({
           <Field label="رقم السند (اختياري)" htmlFor="es-receipt">
             <Input id="es-receipt" dir="ltr" className="num text-start" value={receiptNo} onChange={(e) => setReceiptNo(toLatinDigits(e.target.value))} />
           </Field>
+          {historical && (
+            <Field label="سبب تعديل تسديد سابق" htmlFor="es-reason" error={errors.reason}>
+              <Textarea id="es-reason" required maxLength={300} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </Field>
+          )}
           <Field label="ملاحظات (اختياري)" htmlFor="es-note">
             <Textarea id="es-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>

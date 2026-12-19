@@ -130,7 +130,7 @@ test("receptionist: full payment, close, reload and verify read-only visit", asy
   await expect(page.getByRole("button", { name: "إضافة دفعة" })).toHaveCount(0);
   expect((await read(page, "patients/" + patient.id)).balance).toBe(0);
   const payment = await page.request.post("/api/visits/" + saved.id + "/payments", {
-    data: { amount: 100, methodId: "pm_cash" },
+    data: { amount: 100, requestId: crypto.randomUUID(), methodId: "pm_cash" },
   });
   expect(payment.status()).toBe(403);
   expect((await read(page, "patients/" + patient.id)).balance).toBe(0);
@@ -142,7 +142,7 @@ test("admin: credit, debt, settled account and daily closing reconcile", async (
   const before = await read(page, "daily-closing");
   const settle = async (amount: number) => {
     const response = await page.request.post("/api/patients/" + id + "/settlements", {
-      data: { amount, methodId: "pm_cash" },
+      data: { amount, requestId: crypto.randomUUID(), methodId: "pm_cash" },
     });
     expect(response.ok()).toBeTruthy();
   };
@@ -151,7 +151,7 @@ test("admin: credit, debt, settled account and daily closing reconcile", async (
   await expect(page.getByText("له رصيد", { exact: true }).first()).toBeVisible();
   expect((await read(page, "patients/" + id)).balance).toBe(-500);
   const response = await page.request.post("/api/visits", {
-    data: { ...appointment(id), payment: { amount: 1000, methodId: "pm_cash" } },
+    data: { ...appointment(id), payment: { amount: 1000, requestId: crypto.randomUUID(), methodId: "pm_cash" } },
   });
   const saved = (await response.json()).data.visit;
   const discount = await page.request.patch("/api/visits/" + saved.id + "/discount", {
@@ -172,7 +172,7 @@ test("admin: credit, debt, settled account and daily closing reconcile", async (
 test("concurrent submissions create only one visit and one payment", async ({ page }) => {
   await login(page, "receptionist");
   const id = await newFile(page);
-  const data = { ...appointment(id), payment: { amount: 1000, methodId: "pm_cash" } };
+  const data = { ...appointment(id), payment: { amount: 1000, requestId: crypto.randomUUID(), methodId: "pm_cash" } };
   const submit = () => page.request.post("/api/visits", { data });
   const results = await Promise.all([submit(), submit()]);
   expect(results.map(r => r.status()).sort()).toEqual([200, 400]);
@@ -273,11 +273,11 @@ test("close dialog separates visit remainder from global credit", async ({ page 
   await login(page, "admin");
   const id = await newFile(page);
   const created = await page.request.post("/api/visits", {
-    data: { ...appointment(id), payment: { amount: 1000, methodId: "pm_cash" } },
+    data: { ...appointment(id), payment: { amount: 1000, requestId: crypto.randomUUID(), methodId: "pm_cash" } },
   });
   const saved = (await created.json()).data.visit;
   const receipt = await page.request.post("/api/patients/" + id + "/settlements", {
-    data: { amount: 2500, methodId: "pm_cash" },
+    data: { amount: 2500, requestId: crypto.randomUUID(), methodId: "pm_cash" },
   });
   expect((await receipt.json()).data.balance).toBe(-500);
   await page.goto("/visits/" + saved.id);
@@ -286,4 +286,17 @@ test("close dialog separates visit remainder from global credit", async ({ page 
   await click(page, "إغلاق الزيارة");
   await expect(page.getByText("مكتملة", { exact: true }).first()).toBeVisible();
   expect((await read(page, "patients/" + id)).balance).toBe(-500);
+});
+
+test("receptionist: retries count once, independent receipts count twice", async ({ page }) => {
+  await login(page, "receptionist");
+  const id = await newFile(page);
+  const url = "/api/patients/" + id + "/settlements";
+  const data = { amount: 500, methodId: "pm_cash", requestId: crypto.randomUUID() };
+  const submit = () => page.request.post(url, { data });
+  for (const response of await Promise.all([submit(), submit()])) expect(response.ok()).toBeTruthy();
+  expect((await read(page, "patients/" + id)).balance).toBe(-500);
+  expect((await page.request.post(url, { data: { ...data, amount: 501 } })).status()).toBe(409);
+  expect((await page.request.post(url, { data: { ...data, requestId: crypto.randomUUID() } })).ok()).toBeTruthy();
+  expect((await read(page, "patients/" + id)).balance).toBe(-1000);
 });

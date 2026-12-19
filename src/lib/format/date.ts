@@ -31,6 +31,7 @@ export function formatWeekday(d: string): string {
 }
 /** لحظة ISO بتوقيت عدن: 13/11/2026, 14:05 */
 export function formatDateTime(iso: string | null | undefined): string {
+  if (iso?.length === 10) return formatShortDate(iso);
   return iso ? dateTimeFmt.format(new Date(iso)).replace(",", " —") : "—";
 }
 export function formatTime(iso: string | null | undefined): string {

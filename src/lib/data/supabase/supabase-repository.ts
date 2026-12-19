@@ -529,7 +529,8 @@ export class SupabaseRepository implements Repository {
   }
 
   async addSettlement(_actor: Actor, patientId: string, input: PaymentInput) {
-    const res = await this.db.rpc("add_settlement", {
+    const res = await this.db.rpc("add_settlement_once", {
+      p_request_id: input.requestId!,
       p_patient_id: patientId,
       p_amount: input.amount,
       p_method_id: input.methodId,
@@ -557,7 +558,8 @@ export class SupabaseRepository implements Repository {
   }
 
   async editSettlement(_actor: Actor, paymentId: string, input: PaymentInput) {
-    const res = await this.db.rpc("edit_settlement_payment", {
+    const res = await this.db.rpc("correct_settlement", {
+      p_reason: input.reason ?? undefined,
       p_payment_id: paymentId,
       p_amount: input.amount,
       p_method_id: input.methodId,
@@ -646,8 +648,9 @@ export class SupabaseRepository implements Repository {
     if (input.payment && input.payment.amount > 0) {
       if (visit.status !== "open") throw new AppError("VALIDATION", "الدفع يكون عند حضور المريض، وليس للزيارة المجدولة");
       assertNoError(
-        await this.db.rpc("add_payment", {
+        await this.db.rpc("add_payment_once", {
           p_visit_id: visit.id,
+          p_request_id: input.payment.requestId!,
           p_amount: input.payment.amount,
           p_method_id: input.payment.methodId,
           p_receipt_no: input.payment.receiptNo ?? undefined,
@@ -763,7 +766,8 @@ export class SupabaseRepository implements Repository {
 
   async addVisitPayment(_actor: Actor, visitId: string, input: PaymentInput) {
     assertNoError(
-      await this.db.rpc("add_payment", {
+      await this.db.rpc("add_payment_once", {
+        p_request_id: input.requestId!,
         p_visit_id: visitId,
         p_amount: input.amount,
         p_method_id: input.methodId,
