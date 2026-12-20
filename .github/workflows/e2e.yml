@@ -19,6 +19,7 @@ jobs:
         with:
           node-version: 24
       - run: npm install --no-audit --no-fund
+      - run: npm run lint
       - run: npx playwright install --with-deps chromium
       - run: npm run typecheck
       - run: npm test

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { mapEmbed } from "@/lib/domain/center-map";
 import { Button } from "@/components/ui/button";
@@ -141,10 +142,10 @@ export async function Directory({ slug, searchParams }: { slug?: string; searchP
     <main className="min-h-dvh pb-14">
       <nav className="border-b bg-surface">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-8">
-          <a href="/" className="flex items-center gap-2 text-xl font-bold text-primary">
+          <Link href="/" className="flex items-center gap-2 text-xl font-bold text-primary">
             <span className="grid size-10 place-items-center rounded-xl bg-primary text-white"><HeartPulse /></span>
             كشفي <span className="mr-2 hidden border-r pr-4 text-sm font-medium text-muted-foreground sm:block">دليل المراكز والأطباء</span>
-          </a>
+          </Link>
           <Button asChild variant="outline"><a href="/login"><LogIn />دخول الموظفين</a></Button>
         </div>
       </nav>
@@ -155,7 +156,7 @@ export async function Directory({ slug, searchParams }: { slug?: string; searchP
           </div>
         </div>
         <div className="mx-auto max-w-6xl px-4 pt-9 pb-16 sm:px-8 sm:pt-14 sm:pb-20">
-          {selected && <a href="/" className="mb-3 inline-block text-sm font-semibold text-primary hover:underline">دليل المراكز والأطباء</a>}
+          {selected && <Link href="/" className="mb-3 inline-block text-sm font-semibold text-primary hover:underline">دليل المراكز والأطباء</Link>}
           <h1 className="text-2xl font-bold leading-relaxed text-teal-950 sm:text-4xl">{selected?.name ?? "ابحث عن طبيب أو عيادة"}</h1>
           {selected ? contact(selected) : <p className="mt-3 text-sm text-teal-900 sm:text-base">اعرف مواعيد الدوام وموقع العيادة قبل زيارتك.</p>}
         </div>
